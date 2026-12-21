@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getLanguage } from '@sotto/core';
 import { GLOSS_LOCALES } from '../../src/gloss-fill.ts';
 import { generateCoverSvg } from '../../src/covers.ts';
-import { chapterFileName } from '../../src/paths.ts';
+import { CACHE_DIR, chapterFileName } from '../../src/paths.ts';
 import { importBook, narrateChapter } from '../../src/import/pipeline.ts';
 import { validatePackDir } from '../../src/validate.ts';
 import { buildWavFile } from '../../src/wav.ts';
@@ -158,6 +158,18 @@ describe('importBook', () => {
     await expect(narrateChapter(result, 0, narrated)).resolves.toBe(true);
     expect(result.book.chapters[0]!.audio).toMatch(/^audio\/01\./);
     expect(result.audio.size).toBe(1);
+  });
+
+  it('leaves nothing from a private book in the shared narration cache', async () => {
+    const files = () => (existsSync(CACHE_DIR) ? readdirSync(CACHE_DIR).sort() : []);
+    const before = files();
+    global.fetch = fakeNarrationFetch();
+    const result = await importBook(
+      { bytes: new TextEncoder().encode(`Secret ${randomUUID()}.`), filename: 'secret.txt' },
+      narrated,
+    );
+    expect(result.audio.size).toBe(1);
+    expect(files()).toEqual(before);
   });
 
   it('produces a pack the existing validator accepts with no errors', async () => {

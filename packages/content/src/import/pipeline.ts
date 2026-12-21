@@ -372,6 +372,7 @@ async function narrateOneChapter(
     langCode: language.ttsLangCode,
     sttLanguage: language.sttLanguage,
     force: false,
+    cache: false,
   });
   const { fileName, bytes } = encodeChapterAudio(
     result.pcm,

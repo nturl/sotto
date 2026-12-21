@@ -162,7 +162,11 @@ export interface CloudAdapter {
   requestMagicLink(email: string, kind: 'native' | 'web', returnTo?: string): Promise<void>;
   completeNativeSession(token: string): Promise<Me>;
   signOut(): Promise<void>;
-  deleteAccount(): Promise<void>;
+  /** Rejects with `reauth_required` when the sign-in is not recent and there
+   * is no valid `confirmToken`. */
+  deleteAccount(confirmToken?: string): Promise<void>;
+  /** Emails the link that carries that token. */
+  requestAccountDeletion(): Promise<void>;
   plans(): Promise<PlansResponse>;
   checkout(plan: string, interval?: BillingInterval, returnTo?: string): Promise<{ url: string }>;
   portal(): Promise<{ url: string }>;

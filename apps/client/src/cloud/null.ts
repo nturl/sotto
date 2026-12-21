@@ -39,6 +39,9 @@ export class NullCloud implements CloudAdapter {
   deleteAccount() {
     return noCloud();
   }
+  requestAccountDeletion() {
+    return noCloud();
+  }
   plans() {
     return noCloud();
   }

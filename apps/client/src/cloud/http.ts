@@ -206,9 +206,16 @@ export class HttpCloudAdapter implements CloudAdapter {
     await this.tokenStore.set(null);
   }
 
-  async deleteAccount(): Promise<void> {
-    await this.request('/account', { method: 'DELETE' });
+  async deleteAccount(confirmToken?: string): Promise<void> {
+    await this.request('/account', {
+      method: 'DELETE',
+      ...(confirmToken ? { body: JSON.stringify({ confirmToken }) } : {}),
+    });
     await this.tokenStore.set(null);
+  }
+
+  async requestAccountDeletion(): Promise<void> {
+    await this.request('/account/delete/request', { method: 'POST' });
   }
 
   async plans(): Promise<PlansResponse> {

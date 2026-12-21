@@ -105,7 +105,8 @@ export class HttpCloudAdapter implements CloudAdapter {
    * CLOUD-API.md's preamble. */
   private async request<T>(path: string, init?: RequestInit): Promise<T> {
     const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
+      // Only with a body: the server rejects an empty one that claims JSON.
+      ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
       ...(init?.headers as Record<string, string> | undefined),
     };
     if (this.platform !== 'web') {

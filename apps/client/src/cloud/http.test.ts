@@ -68,6 +68,29 @@ describe('HttpCloudAdapter', () => {
     await expect(cloud.signOut()).resolves.toBeUndefined();
   });
 
+  // The hosted server answers 400 to a JSON content type with an empty body.
+  it('claims a JSON body only when it sends one', async () => {
+    const sent: { path: string; type: string | null }[] = [];
+    const cloud = new HttpCloudAdapter('https://cloud.sotto.dev', {
+      fetch: (async (url: string, init: RequestInit) => {
+        sent.push({
+          path: new URL(url).pathname,
+          type: new Headers(init.headers).get('content-type'),
+        });
+        return new Response(null, { status: 204 });
+      }) as unknown as typeof fetch,
+      tokenStore: { get: async () => null, set: async () => {} },
+    });
+    await cloud.signOut();
+    await cloud.deleteAccount();
+    await cloud.requestMagicLink('a@b.com', 'web');
+    expect(sent).toEqual([
+      { path: '/auth/sign-out', type: null },
+      { path: '/account', type: null },
+      { path: '/auth/magic-link', type: 'application/json' },
+    ]);
+  });
+
   it('sends credentials: include on every request (web cookie auth)', async () => {
     const fetchMock = vi.fn(async () => jsonResponse(200, { plans: [], billing: 'stub' }));
     const cloud = new HttpCloudAdapter('https://cloud.sotto.dev', {

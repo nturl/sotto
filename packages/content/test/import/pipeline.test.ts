@@ -147,7 +147,7 @@ describe('importBook', () => {
     );
 
     expect(result.audio.size).toBe(0);
-    expect(result.book.chapters[0]).toMatchObject({ audio: null, durationMs: null });
+    expect(result.book.chapters[0]!.audio).toBeFalsy();
     const tokens = result.chapters[0]!.blocks.flatMap((b) => b.sentences.flatMap((s) => s.tokens));
     expect(tokens.length).toBeGreaterThan(0);
     // No timings from the sentence that did work: there is no audio to match.

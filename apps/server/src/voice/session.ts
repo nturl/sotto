@@ -58,6 +58,7 @@ const PRE_BUFFER_MS = 1200;
 const MAX_TOOL_ITERATIONS = 4;
 
 const AUDIO_SAMPLE_RATE = 16000; // CONTRACTS §5b: PCM16 mono 16kHz in from the client
+const TUTOR_BYTES_PER_MS = 48; // PCM16 mono 24kHz out to the client
 
 function frameDurationMs(frame: Uint8Array): number {
   return (frame.byteLength / 2 / AUDIO_SAMPLE_RATE) * 1000;
@@ -106,6 +107,8 @@ export class VoiceSession {
   private readonly pendingToolResults = new Map<string, { resolve: (r: ToolResult) => void }>();
 
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
+  /** When the learner will have heard everything sent so far. */
+  private playbackEndsAt = 0;
   private maxDurationTimer: ReturnType<typeof setTimeout> | null = null;
   private ended = false;
 
@@ -115,7 +118,7 @@ export class VoiceSession {
     private readonly config: VoiceSessionConfig,
     private readonly vad: Vad,
     private readonly send: Sender,
-    private readonly sendAudio: AudioSender,
+    private readonly audioSender: AudioSender,
     private readonly logger: Logger,
     private readonly onEnded: (reason: string) => void,
   ) {
@@ -184,12 +187,24 @@ export class VoiceSession {
     }, this.config.limits.maxMs);
   }
 
+  /** Idle time starts once the tutor's speech has played out, not when it was sent. */
   private resetIdleTimer(): void {
     if (this.idleTimer) clearTimeout(this.idleTimer);
-    this.idleTimer = setTimeout(() => {
-      this.send({ t: 'limit', reason: 'idle' });
-      this.endSession('idle');
-    }, this.config.limits.idleMs);
+    this.idleTimer = setTimeout(
+      () => {
+        this.send({ t: 'limit', reason: 'idle' });
+        this.endSession('idle');
+      },
+      Math.max(0, this.playbackEndsAt - Date.now()) + this.config.limits.idleMs,
+    );
+  }
+
+  private sendAudio(chunk: Uint8Array): void {
+    this.audioSender(chunk);
+    if (this.ended) return;
+    this.playbackEndsAt =
+      Math.max(this.playbackEndsAt, Date.now()) + chunk.byteLength / TUTOR_BYTES_PER_MS;
+    this.resetIdleTimer();
   }
 
   endSession(reason: string): void {
@@ -256,6 +271,16 @@ export class VoiceSession {
     );
   }
 
+  /** Drops the sentence being captured. The VAD forgets it too: left thinking
+   * the learner is still speaking, it never announces the next sentence. */
+  private discardCapture(): void {
+    this.capturingSpeech = false;
+    this.speechFrames = [];
+    this.preBuffer = [];
+    this.preBufferMs = 0;
+    this.vad.reset();
+  }
+
   // ---- Inbound JSON messages ----
 
   async receiveMessage(msg: ClientMessage): Promise<void> {
@@ -267,10 +292,7 @@ export class VoiceSession {
         this.muted = msg.muted;
         if (this.muted) {
           this.transcriptionAbort?.abort();
-          this.capturingSpeech = false;
-          this.speechFrames = [];
-          this.preBuffer = [];
-          this.preBufferMs = 0;
+          this.discardCapture();
           this.setState('muted');
         } else if (this.state === 'muted') {
           this.setState('listening');
@@ -278,10 +300,7 @@ export class VoiceSession {
         break;
       case 'turn_detection':
         this.turnMode = msg.mode;
-        this.capturingSpeech = false;
-        this.speechFrames = [];
-        this.preBuffer = [];
-        this.preBufferMs = 0;
+        this.discardCapture();
         // Changing how the next learner turn is captured must not relabel an
         // LLM/TTS turn already in flight. That turn keeps streaming through
         // `currentAbort`; emitting `listening` here made the client release
@@ -346,6 +365,7 @@ export class VoiceSession {
   /** Cancels any in-flight LLM/TTS work and, if an utterance was streaming,
    * closes it out as cancelled. No-op when nothing is in flight. */
   private bargeIn(): void {
+    this.playbackEndsAt = 0;
     const hadAbort = !!this.currentAbort;
     this.currentAbort?.abort();
     this.currentAbort = null;
@@ -357,6 +377,22 @@ export class VoiceSession {
       this.currentUtteranceChunks = [];
     }
     if (hadAbort) this.setState('listening');
+  }
+
+  /** Starts a tutor turn, cutting off the one in progress if there is one. */
+  private startTurn(): AbortController {
+    this.bargeIn();
+    const abort = new AbortController();
+    this.currentAbort = abort;
+    this.setState('thinking');
+    return abort;
+  }
+
+  /** Ends a turn. One that was cut off leaves the turn that replaced it alone. */
+  private finishTurn(abort: AbortController): void {
+    if (this.currentAbort !== abort) return;
+    this.currentAbort = null;
+    if (this.state !== 'ended') this.setState('listening');
   }
 
   private resolveToolResult(callId: string, result: ToolResult): void {
@@ -514,10 +550,8 @@ export class VoiceSession {
       this.history.push({ role: 'user', content: userText });
       this.trimHistory();
     }
-
-    const abort = new AbortController();
-    this.currentAbort = abort;
-    this.setState('thinking');
+    const lastMessage = this.history.at(-1);
+    const abort = this.startTurn();
 
     const llmStart = Date.now();
     let firstTokenAt: number | null = null;
@@ -573,18 +607,20 @@ export class VoiceSession {
           await this.flushSentence(sentence, abort);
         }
 
-        if (this.currentUtteranceId && !abort.signal.aborted) {
+        finalText += (finalText ? ' ' : '') + turnText.trim();
+        if (abort.signal.aborted) break;
+
+        if (this.currentUtteranceId) {
           this.send({ t: 'audio_end', utteranceId: this.currentUtteranceId });
           this.lastUtterance = { id: this.currentUtteranceId, chunks: this.currentUtteranceChunks };
         }
         this.currentUtteranceId = null;
 
-        if (turnText.trim() && !abort.signal.aborted) {
+        if (turnText.trim()) {
           this.send({ t: 'caption', speaker: 'tutor', text: turnText.trim(), final: true });
         }
-        finalText += (finalText ? ' ' : '') + turnText.trim();
 
-        if (toolCalls.length === 0 || abort.signal.aborted) break;
+        if (toolCalls.length === 0) break;
 
         messages = [
           ...messages,
@@ -606,28 +642,29 @@ export class VoiceSession {
             { role: 'tool', tool_call_id: callId, name, content: JSON.stringify(result) },
           ];
         }
+        if (abort.signal.aborted) break;
       }
     } catch (err) {
       if (!abort.signal.aborted) {
         this.emitError('llm_pipeline_failed', err);
-        this.currentAbort = null;
+        this.finishTurn(abort);
         return;
       }
     }
 
-    this.currentAbort = null;
     if (finalText.trim()) {
-      this.history.push({ role: 'assistant', content: finalText.trim() });
+      // An interrupted turn finishes after the learner's next message is
+      // already recorded, so the reply goes back to where it was said.
+      const at = lastMessage ? this.history.indexOf(lastMessage) + 1 : 0;
+      this.history.splice(at, 0, { role: 'assistant', content: finalText.trim() });
       this.trimHistory();
     }
-    if (this.state !== 'ended') this.setState('listening');
+    this.finishTurn(abort);
   }
 
   private async handleModeChange(mode: TutorMode): Promise<void> {
     this.mode = mode;
-    const abort = new AbortController();
-    this.currentAbort = abort;
-    this.setState('thinking');
+    const abort = this.startTurn();
     try {
       const instruction = buildModeChangeInstruction(mode, this.learner.explanationLocale);
       const { text } = await streamChatCompletion(
@@ -643,6 +680,8 @@ export class VoiceSession {
         this.setState('speaking');
         this.send({ t: 'audio_start', utteranceId });
         const chunks: Uint8Array[] = [];
+        this.currentUtteranceId = utteranceId;
+        this.currentUtteranceChunks = chunks;
         await synthesizeSpeech(
           sentence,
           this.learner.learningLocale,
@@ -659,13 +698,13 @@ export class VoiceSession {
           this.send({ t: 'caption', speaker: 'tutor', text: sentence, final: true });
           this.send({ t: 'audio_end', utteranceId });
           this.lastUtterance = { id: utteranceId, chunks };
+          this.currentUtteranceId = null;
         }
       }
     } catch (err) {
       if (!abort.signal.aborted) this.emitError('mode_change_failed', err);
     } finally {
-      this.currentAbort = null;
-      if (this.state !== 'ended') this.setState('listening');
+      this.finishTurn(abort);
     }
   }
 }

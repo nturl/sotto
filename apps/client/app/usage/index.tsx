@@ -8,6 +8,7 @@ import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { space } from '@sotto/core/theme';
 import { useCloud } from '../../src/cloud/provider';
+import { allowanceResetDate } from '../../src/cloud/billingDisplay';
 import { useMe } from '../../src/cloud/useMe';
 import type { Entitlement } from '../../src/cloud/types';
 import { useT } from '../../src/i18n/useT';
@@ -135,12 +136,11 @@ export default function UsageScreen() {
   }
 
   const entitlement: Entitlement = me.me.entitlement;
-  const resetLabel = entitlement.renewsAt
-    ? t('usage.resetsOn', { date: formatDate(entitlement.renewsAt) })
-    : '';
-  const overCapMessage = t('usage.overCap', {
-    date: entitlement.renewsAt ? formatDate(entitlement.renewsAt) : '',
-  });
+  const resetsAt = allowanceResetDate(entitlement);
+  const resetLabel = resetsAt ? t('usage.resetsOn', { date: formatDate(resetsAt) }) : '';
+  const overCapMessage = resetsAt
+    ? t('usage.overCap', { date: formatDate(resetsAt) })
+    : t('voice.recovery.quotaCloud');
 
   return (
     <Shell>

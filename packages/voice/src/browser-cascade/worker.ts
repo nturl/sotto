@@ -748,7 +748,8 @@ async function speakSentence(
           pcm16.byteOffset,
           pcm16.byteOffset + pcm16.byteLength,
         ) as ArrayBuffer;
-        s.currentUtteranceChunks.push(buf);
+        // A copy, for `replay`: posting `buf` below takes its bytes away.
+        s.currentUtteranceChunks.push(buf.slice(0));
         // Measured before the post: `buf` is TRANSFERRED, so its byteLength
         // is 0 by the time postMessage returns.
         const queuedBytes = buf.byteLength;
@@ -1068,7 +1069,7 @@ function replayLast(s: SessionState): void {
   const { id, chunks } = s.lastUtterance;
   post({ t: 'audio_start', utteranceId: id });
   for (const chunk of chunks) {
-    // Copy: the original ArrayBuffer may already have been transferred once.
+    // A copy again, so the next replay still has the bytes.
     const copy = chunk.slice(0) as ArrayBuffer;
     post({ t: 'audio', utteranceId: id, pcm: copy, sampleRate: TUTOR_SAMPLE_RATE }, [copy]);
   }

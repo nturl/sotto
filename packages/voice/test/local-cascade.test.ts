@@ -311,6 +311,71 @@ describe('LocalCascadeProvider', () => {
     }
   });
 
+  it.each([
+    ['an idle limit', { t: 'limit', reason: 'idle' }, 'ended'],
+    ['an ended state', { t: 'state', state: 'ended' }, 'ended'],
+    [
+      'a final error',
+      { t: 'error', code: 'cap_exhausted', message: 'No minutes left.', recoverable: false },
+      'error',
+    ],
+  ])('stays closed when the server ends the session with %s', async (_label, message, state) => {
+    vi.useFakeTimers();
+    try {
+      const { ws, events } = await connectFixture();
+      ws.simulateMessage(JSON.stringify(message));
+      ws.simulateClose();
+      await vi.advanceTimersByTimeAsync(5000);
+
+      // A reconnect here would reopen the microphone and spend more minutes.
+      expect(FakeWebSocket.instances).toHaveLength(1);
+      expect(events.at(-1)).toEqual({ type: 'state', state });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('reconnects again after a drop later in a conversation that recovered', async () => {
+    vi.useFakeTimers();
+    try {
+      const { ws } = await connectFixture();
+      ws.simulateClose();
+      await vi.advanceTimersByTimeAsync(1100);
+      const second = FakeWebSocket.instances.at(-1)!;
+      second.simulateOpen();
+      second.simulateMessage(
+        JSON.stringify({ t: 'caption', speaker: 'learner', text: 'Bonjour', final: true }),
+      );
+      second.simulateClose();
+      await vi.advanceTimersByTimeAsync(1100);
+      expect(FakeWebSocket.instances).toHaveLength(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('reconnects in the mode the learner switched to', async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchImpl = fakeFetch();
+      const provider = new LocalCascadeProvider({
+        serverUrl: 'http://localhost:8790',
+        audio: new FakeAudioAdapter(),
+        fetch: fetchImpl,
+        WebSocket: FakeWebSocket as unknown as typeof WebSocket,
+      });
+      await provider.connect(SESSION_OPTIONS);
+      FakeWebSocket.instances.at(-1)!.simulateOpen();
+      provider.setMode('discuss');
+      FakeWebSocket.instances.at(-1)!.simulateClose();
+      await vi.advanceTimersByTimeAsync(1100);
+      const body = vi.mocked(fetchImpl).mock.calls.at(-1)![1]!.body as string;
+      expect(JSON.parse(body).mode).toBe('discuss');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('does not reconnect after an intentional disconnect()', async () => {
     const { ws, provider, events } = await connectFixture();
     await provider.disconnect();

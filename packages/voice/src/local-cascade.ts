@@ -79,6 +79,8 @@ export class LocalCascadeProvider implements VoiceProvider {
   private lastOptions: SessionOptions | null = null;
   private state: VoiceState = 'idle';
   private reconnectAttempted = false;
+  /** The server closed this session on purpose; reconnecting would start a new one. */
+  private endedByServer = false;
   private intentionalDisconnect = false;
   private input: CaptureGate;
   private muted = false;
@@ -159,6 +161,7 @@ export class LocalCascadeProvider implements VoiceProvider {
   }
 
   private async openConnection(opts: SessionOptions): Promise<void> {
+    this.endedByServer = false;
     this.emit({ type: 'state', state: 'connecting' });
 
     let session: SessionCreateResponse;
@@ -245,6 +248,10 @@ export class LocalCascadeProvider implements VoiceProvider {
       this.input.stop();
       this.audio.stopPlayback();
       if (this.intentionalDisconnect) return;
+      if (this.endedByServer) {
+        if (this.state !== 'error') this.emit({ type: 'state', state: 'ended' });
+        return;
+      }
       if (!this.reconnectAttempted && this.lastOptions) {
         this.reconnectAttempted = true;
         this.emit({ type: 'state', state: 'reconnecting' });
@@ -281,9 +288,13 @@ export class LocalCascadeProvider implements VoiceProvider {
 
     switch (msg.t) {
       case 'state':
+        if (msg.state === 'ended') this.endedByServer = true;
         this.emit({ type: 'state', state: msg.state });
         break;
       case 'caption':
+        // The conversation is really going again, so a later drop earns its
+        // own reconnect.
+        if (msg.speaker === 'learner' && msg.final) this.reconnectAttempted = false;
         this.emit({ type: 'caption', speaker: msg.speaker, text: msg.text, final: msg.final });
         break;
       case 'tool_call':
@@ -293,6 +304,7 @@ export class LocalCascadeProvider implements VoiceProvider {
         this.emit({ type: 'reading', tokenIds: msg.tokenIds });
         break;
       case 'limit':
+        this.endedByServer = true;
         this.emit({ type: 'limit', reason: msg.reason });
         break;
       case 'usage':
@@ -309,6 +321,10 @@ export class LocalCascadeProvider implements VoiceProvider {
           message: msg.message,
           recoverable: msg.recoverable,
         });
+        if (!msg.recoverable) {
+          this.endedByServer = true;
+          this.emit({ type: 'state', state: 'error' });
+        }
         break;
       case 'audio_start':
         this.currentUtteranceId = msg.utteranceId;
@@ -339,6 +355,7 @@ export class LocalCascadeProvider implements VoiceProvider {
   }
 
   setMode(mode: TutorMode): void {
+    if (this.lastOptions) this.lastOptions = { ...this.lastOptions, mode };
     this.send({ t: 'mode', mode });
   }
 

@@ -144,7 +144,18 @@ export function createToolContext(
     markComplete: () => {
       const state = store.getState();
       const book = state.books[bookId];
-      const isLast = book ? book.chapters[book.chapters.length - 1]?.id === chapterId : false;
+      const index = book?.chapters.findIndex((c) => c.id === chapterId) ?? -1;
+      const next = index < 0 ? undefined : book?.chapters[index + 1];
+      if (book && next) {
+        state.setProgress({
+          bookId,
+          chapterId: next.id,
+          audioPositionMs: 0,
+          percentComplete: (index + 1) / book.chapters.length,
+          updatedAt: new Date().toISOString(),
+        });
+        return { ok: true, advanced: true };
+      }
       state.markCompleted(bookId);
       state.setProgress({
         bookId,
@@ -154,7 +165,7 @@ export function createToolContext(
         updatedAt: new Date().toISOString(),
         completedAt: new Date().toISOString(),
       });
-      return { ok: true, advanced: !isLast };
+      return { ok: true, advanced: false };
     },
   };
 }

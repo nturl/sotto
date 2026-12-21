@@ -501,6 +501,7 @@ export function resumeSessionUI(): void {
 export function setMode(mode: TutorMode): void {
   if (!active) return;
   active.provider.setMode(mode);
+  if (lastStartParams) lastStartParams = { ...lastStartParams, mode };
   useSottoStore.getState().patchSessionRecord({ mode });
 }
 

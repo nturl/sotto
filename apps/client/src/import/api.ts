@@ -124,11 +124,16 @@ export async function fetchImportAudio(jobId: string, file: string): Promise<Uin
   return new Uint8Array(await res.arrayBuffer());
 }
 
+/** True when the server has audio for the chapter, whether it made it just now
+ * or this device failed to download it earlier. */
 export async function requestLazyNarration(jobId: string, chapterIndex: number): Promise<boolean> {
   const res = await importResource(`${jobId}/narrate/${chapterIndex}`, {
     method: 'POST',
   });
   if (!res.ok) return false;
-  const body = (await res.json().catch(() => ({}))) as { narrated?: boolean };
-  return Boolean(body.narrated);
+  const body = (await res.json().catch(() => ({}))) as {
+    narrated?: boolean;
+    chapter?: { audio?: string | null };
+  };
+  return Boolean(body.narrated || body.chapter?.audio);
 }

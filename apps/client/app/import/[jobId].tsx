@@ -16,13 +16,12 @@ import { Shell } from '../../src/ui/Shell';
 import { Text } from '../../src/ui/Text';
 import { useTheme } from '../../src/ui/theme';
 import {
-  fetchImportAudio,
   fetchImportResult,
   subscribeImportEvents,
   type ImportJobEvent,
 } from '../../src/import/api';
 import { registerImportJob } from '../../src/import/lazyNarrationRegistry';
-import { storeAudioAsset } from '../../src/import/privateAudio';
+import { withStoredAudio } from '../../src/import/storedAudio';
 import { useSottoStore } from '../../src/state/store';
 
 type StageKey = 'parsing' | 'glossing' | 'translating' | 'narratingChapter1';
@@ -82,18 +81,8 @@ export default function ImportProgressScreen() {
         setFailed(true);
         return;
       }
-      const book = result.book as Book;
-      const chapters = result.chapters as Chapter[];
-      await Promise.all(
-        book.chapters
-          .filter((c) => c.audio)
-          .map(async (c) => {
-            const file = (c.audio as string).replace('audio/', '');
-            const bytes = await fetchImportAudio(jobId, file);
-            if (bytes) await storeAudioAsset(book.bookId, file, bytes);
-          }),
-      );
-      await addPrivateBook(book, chapters);
+      const book = await withStoredAudio(jobId, result.book as Book);
+      await addPrivateBook(book, result.chapters as Chapter[]);
       await registerImportJob(book.bookId, jobId);
       setStages({
         parsing: { state: 'done', percent: 100 },

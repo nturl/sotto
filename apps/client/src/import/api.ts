@@ -54,9 +54,14 @@ export interface ImportJobEvent {
   totalChapters?: number;
   done: number;
   total: number;
-  status?: 'running' | 'done' | 'error' | 'failed' | 'cancelled';
+  /** `unreachable`: we stopped asking. The import itself may well be fine. */
+  status?: 'running' | 'done' | 'error' | 'failed' | 'cancelled' | 'unreachable';
   error?: string;
 }
+
+const POLL_MS = 1500;
+/** About three minutes of nothing but failures: longer than a deploy. */
+const MAX_POLL_FAILURES = 120;
 
 /** Subscribes to a job's SSE progress stream (web: native EventSource).
  * Returns an unsubscribe function. On a platform without EventSource
@@ -86,20 +91,21 @@ export function subscribeImportEvents(
     if (cancelled) return;
     const res = await importResource(`${jobId}/result`).catch(() => undefined);
     if (cancelled) return;
-    failures = res ? 0 : failures + 1;
-    if (failures >= 3) {
-      onEvent({ stage: 'done', status: 'error', done: 0, total: 1 });
-      return;
-    }
     if (res?.status === 200) {
       onEvent({ stage: 'done', status: 'done', done: 1, total: 1 });
       return;
     }
-    if (res && res.status !== 202 && !res.ok) {
-      onEvent({ stage: 'done', status: 'error', done: 0, total: 1 });
+    // The server's two verdicts on a job: it failed, or there is none.
+    if (res?.status === 422 || res?.status === 404) {
+      onEvent({ stage: 'done', status: 'failed', done: 0, total: 1 });
       return;
     }
-    setTimeout(() => void poll(), 1500);
+    failures = res?.status === 202 ? 0 : failures + 1;
+    if (failures >= MAX_POLL_FAILURES || res?.status === 401) {
+      onEvent({ stage: 'done', status: 'unreachable', done: 0, total: 1 });
+      return;
+    }
+    setTimeout(() => void poll(), POLL_MS);
   };
   void poll();
   return () => {

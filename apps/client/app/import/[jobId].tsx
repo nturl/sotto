@@ -21,6 +21,7 @@ import {
   type ImportJobEvent,
 } from '../../src/import/api';
 import { registerImportJob } from '../../src/import/lazyNarrationRegistry';
+import { clearPendingImport, setPendingImport } from '../../src/import/pendingImport';
 import { withStoredAudio } from '../../src/import/storedAudio';
 import { useSottoStore } from '../../src/state/store';
 
@@ -49,18 +50,28 @@ export default function ImportProgressScreen() {
     narratingChapter1: { state: 'pending', percent: 0 },
   });
   const [bookDone, setBookDone] = useState<{ bookId: string; title: string } | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<'import' | 'unreachable' | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const storedRef = useRef(false);
 
   useEffect(() => {
     if (!jobId) return;
+    void setPendingImport(jobId);
     const unsubscribe = subscribeImportEvents(jobId, (event) => {
       if (event.stage === 'done') {
         if (event.status === 'error' || event.status === 'failed' || event.status === 'cancelled') {
-          setFailed(true);
+          setFailed('import');
+          void clearPendingImport(jobId);
           return;
         }
-        void finish().catch(() => setFailed(true));
+        if (event.status === 'unreachable') {
+          setFailed('unreachable');
+          return;
+        }
+        void finish().catch(() => {
+          storedRef.current = false;
+          setFailed('unreachable');
+        });
         return;
       }
       const entry = STAGE_ORDER.find((s) => s.eventStage === event.stage);
@@ -77,13 +88,11 @@ export default function ImportProgressScreen() {
       if (storedRef.current || !jobId) return;
       storedRef.current = true;
       const result = await fetchImportResult(jobId);
-      if (!result) {
-        setFailed(true);
-        return;
-      }
+      if (!result) throw new Error('import result unavailable');
       const book = await withStoredAudio(jobId, result.book as Book);
       await addPrivateBook(book, result.chapters as Chapter[]);
       await registerImportJob(book.bookId, jobId);
+      await clearPendingImport(jobId);
       setStages({
         parsing: { state: 'done', percent: 100 },
         glossing: { state: 'done', percent: 100 },
@@ -94,21 +103,33 @@ export default function ImportProgressScreen() {
     }
 
     return unsubscribe;
-  }, [jobId, addPrivateBook]);
+  }, [jobId, addPrivateBook, attempt]);
 
   if (failed) {
     return (
       <Shell>
+        {failed === 'unreachable' ? <BackLink onPress={() => router.replace('/import')} /> : null}
         <View style={styles.center}>
           <Card style={styles.failureCard}>
             <Text role="heading" size={20} style={styles.centerText}>
-              {t('import.error.invalid')}
+              {t(failed === 'import' ? 'import.error.invalid' : 'account.error.offline')}
             </Text>
-            <Button
-              variant="secondary"
-              title={t('import.failure.chooseAnother')}
-              onPress={() => router.replace('/import')}
-            />
+            {failed === 'import' ? (
+              <Button
+                variant="secondary"
+                title={t('import.failure.chooseAnother')}
+                onPress={() => router.replace('/import')}
+              />
+            ) : (
+              <Button
+                variant="secondary"
+                title={t('import.failure.retry')}
+                onPress={() => {
+                  setFailed(null);
+                  setAttempt((n) => n + 1);
+                }}
+              />
+            )}
           </Card>
         </View>
       </Shell>

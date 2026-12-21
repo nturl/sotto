@@ -23,6 +23,7 @@ import { fetchHealth, serverUrl, type Health } from '../../src/state/contentApi'
 import { usePreferences } from '../../src/ui/data';
 import { startImportJob, type StartImportResult } from '../../src/import/api';
 import { canImportLocally } from '../../src/import/canImportLocally';
+import { getPendingImport } from '../../src/import/pendingImport';
 import { pickImportFile, type PickedFile } from '../../src/import/pickFile';
 import { buildPreview, ImportError, type ImportPreview } from '../../src/import/preview';
 import { CloudError } from '../../src/cloud/types';
@@ -68,8 +69,11 @@ export default function ImportEntryScreen() {
   const [health, setHealth] = useState<Health | null | undefined>(undefined);
   const [submitting, setSubmitting] = useState(false);
 
+  const [pendingJobId, setPendingJobId] = useState<string>();
+
   useEffect(() => {
     void fetchHealth().then(setHealth);
+    void getPendingImport().then(setPendingJobId);
   }, []);
 
   const pick = async (): Promise<void> => {
@@ -340,6 +344,13 @@ export default function ImportEntryScreen() {
         </Text>
 
         <View style={styles.formatList}>
+          {pendingJobId ? (
+            <FormatRow
+              mono={t('import.yourBook')}
+              body={t('common.continue')}
+              onPress={() => router.replace(`/import/${pendingJobId}`)}
+            />
+          ) : null}
           <FormatRow
             mono={t('import.pickFile.epubLabel')}
             body={t('import.pickFile.epubDesc')}

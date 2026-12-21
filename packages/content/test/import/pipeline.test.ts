@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -6,8 +7,9 @@ import { getLanguage } from '@sotto/core';
 import { GLOSS_LOCALES } from '../../src/gloss-fill.ts';
 import { generateCoverSvg } from '../../src/covers.ts';
 import { chapterFileName } from '../../src/paths.ts';
-import { importBook } from '../../src/import/pipeline.ts';
+import { importBook, narrateChapter } from '../../src/import/pipeline.ts';
 import { validatePackDir } from '../../src/validate.ts';
+import { buildWavFile } from '../../src/wav.ts';
 import type { ImportProgress } from '../../src/import/types.ts';
 
 /** A fake OpenAI-compatible /chat/completions endpoint good enough for
@@ -109,6 +111,53 @@ describe('importBook', () => {
     expect(events.some((e) => e.stage === 'detecting')).toBe(true);
     expect(events.some((e) => e.stage === 'glossing')).toBe(true);
     expect(events.some((e) => e.stage === 'translating')).toBe(true);
+  });
+
+  /** `fakeLlmFetch` plus the two speech services; `failSpeech` makes the TTS
+   * service refuse any sentence containing it. */
+  function fakeNarrationFetch(failSpeech?: string): typeof fetch {
+    const llm = fakeLlmFetch();
+    return (async (input: string, init?: RequestInit) => {
+      if (input.endsWith('/audio/transcriptions')) return Response.json({ segments: [] });
+      if (!input.endsWith('/audio/speech')) return llm(input, init);
+      if (failSpeech && String(init?.body).includes(failSpeech)) {
+        return new Response('busy', { status: 500 });
+      }
+      return new Response(new Uint8Array(buildWavFile(Buffer.alloc(4800), 24000, 1, 16)));
+    }) as unknown as typeof fetch;
+  }
+
+  const narrated = {
+    contentLocale: 'fr-FR',
+    llm: { baseUrl: 'http://llm.test/v1', model: 'test-model' },
+    tts: { baseUrl: 'http://tts.test/v1' },
+    stt: { baseUrl: 'http://stt.test/v1' },
+    narrate: 'first' as const,
+  };
+
+  it('keeps the book, without audio, when a sentence cannot be narrated', async () => {
+    const id = randomUUID();
+    global.fetch = fakeNarrationFetch(`Panne ${id}`);
+    const result = await importBook(
+      {
+        bytes: new TextEncoder().encode(`Bonjour ${id}. Panne ${id}.`),
+        filename: 'panne.txt',
+      },
+      narrated,
+    );
+
+    expect(result.audio.size).toBe(0);
+    expect(result.book.chapters[0]).toMatchObject({ audio: null, durationMs: null });
+    const tokens = result.chapters[0]!.blocks.flatMap((b) => b.sentences.flatMap((s) => s.tokens));
+    expect(tokens.length).toBeGreaterThan(0);
+    // No timings from the sentence that did work: there is no audio to match.
+    expect(tokens.filter((t) => t.startMs != null)).toEqual([]);
+
+    // The reader asks again for a chapter with no audio.
+    global.fetch = fakeNarrationFetch();
+    await expect(narrateChapter(result, 0, narrated)).resolves.toBe(true);
+    expect(result.book.chapters[0]!.audio).toMatch(/^audio\/01\./);
+    expect(result.audio.size).toBe(1);
   });
 
   it('produces a pack the existing validator accepts with no errors', async () => {

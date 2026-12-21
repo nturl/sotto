@@ -444,3 +444,65 @@ describe('bookCacheUrls (R6-C2 commit 3)', () => {
     expect(urls.some((u) => u.includes('words.mp3') || u.includes('words.json'))).toBe(false);
   });
 });
+
+describe('a published book this device has saved', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const ID = 'fr-conte';
+  const pack = (text: string) => ({
+    '/content/packs': [{ locale: 'fr-FR', books: [{ bookId: ID, contentLocale: 'fr-FR' }] }],
+    [`/content/packs/fr-FR/books/${ID}/book.json`]: {
+      bookId: ID,
+      title: text,
+      chapters: [{ id: 'c1', file: 'chapters/01.json' }],
+    },
+    [`/content/packs/fr-FR/books/${ID}/chapters/01.json`]: { id: 'c1', title: text, blocks: [] },
+  });
+
+  /** Opens the book in a fresh app run and lets background work settle. */
+  async function open(persistence: Persistence, published: Record<string, unknown> | 'offline') {
+    const fetched: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => {
+      const { pathname } = new URL(url);
+      fetched.push(pathname);
+      if (published === 'offline' && pathname !== '/content/packs') throw new TypeError('offline');
+      const files = published === 'offline' ? pack('') : published;
+      return Response.json(files[pathname as keyof typeof files]);
+    });
+    const { useStore, hydrate } = createSottoStore(persistence);
+    await hydrate();
+    const load = async () => {
+      const book = await useStore.getState().loadBook(ID);
+      const chapter = await useStore.getState().loadChapter(ID, 'c1', 'chapters/01.json');
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      return [book?.title, chapter?.title];
+    };
+    // The reader asks before the packs are in, and again once they are.
+    const first = await load();
+    await useStore.getState().loadPacks();
+    await load();
+    await load();
+    const state = useStore.getState();
+    return {
+      first,
+      shown: [state.books[ID]?.title, state.chapters[`${ID}:c1`]?.title],
+      contentFetches: fetched.filter((path) => path.endsWith('.json')).length,
+    };
+  }
+
+  it('opens at once from the device, then picks up a correction', async () => {
+    const persistence = createFakePersistence();
+    await open(persistence, pack('old'));
+
+    const reopened = await open(persistence, pack('corrected'));
+    expect(reopened.first).toEqual(['old', 'old']);
+    expect(reopened.shown).toEqual(['corrected', 'corrected']);
+    // One check per file per run, not one per call.
+    expect(reopened.contentFetches).toBe(2);
+
+    // The correction was saved too, so it survives going offline.
+    expect((await open(persistence, 'offline')).shown).toEqual(['corrected', 'corrected']);
+  });
+});

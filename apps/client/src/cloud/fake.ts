@@ -124,6 +124,10 @@ export class FakeCloudAdapter implements CloudAdapter {
     this.entitlement = freeEntitlement();
   }
 
+  async requestAccountDeletion(): Promise<void> {
+    if (!this.user) throw new CloudError('unauthenticated', 'Sign in first.');
+  }
+
   async plans(): Promise<PlansResponse> {
     return { plans: PLANS, billing: 'stub' };
   }

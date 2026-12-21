@@ -363,13 +363,16 @@ async function narrateOneChapter(
   const language = getLanguage(contentLocale);
   if (!language.ttsVoice || !language.ttsLangCode) return undefined; // no Kokoro voice (ro-RO, ca-ES)
 
-  const result = await narrateChapterCore(chapter, {
+  // On a copy: a failure part-way must not leave timings with no audio.
+  const timed = structuredClone(chapter);
+  const result = await narrateChapterCore(timed, {
     ttsUrl: tts.baseUrl,
     sttUrl: stt.baseUrl,
     voice: tts.voice ?? language.ttsVoice,
     langCode: language.ttsLangCode,
     sttLanguage: language.sttLanguage,
     force: false,
+    cache: false,
   });
   const { fileName, bytes } = encodeChapterAudio(
     result.pcm,
@@ -378,6 +381,7 @@ async function narrateOneChapter(
     result.bitsPerSample,
     order,
   );
+  Object.assign(chapter, timed);
   return {
     fileName,
     bytes,
@@ -487,7 +491,13 @@ export async function importBook(
         opts.contentLocale,
         opts.tts,
         opts.stt,
-      );
+      ).catch(() => {
+        // The text is finished and paid for by now, and the reader narrates
+        // any chapter that has no audio when it is opened. The error itself
+        // is not logged: it quotes the learner's book.
+        console.warn(`import: chapter ${index + 1} could not be narrated, kept without audio`);
+        return undefined;
+      });
       if (narrated) {
         audio.set(narrated.fileName, narrated.bytes);
         summary.audio = `audio/${narrated.fileName}`;

@@ -105,7 +105,8 @@ export class HttpCloudAdapter implements CloudAdapter {
    * CLOUD-API.md's preamble. */
   private async request<T>(path: string, init?: RequestInit): Promise<T> {
     const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
+      // Only with a body: the server rejects an empty one that claims JSON.
+      ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
       ...(init?.headers as Record<string, string> | undefined),
     };
     if (this.platform !== 'web') {
@@ -205,9 +206,16 @@ export class HttpCloudAdapter implements CloudAdapter {
     await this.tokenStore.set(null);
   }
 
-  async deleteAccount(): Promise<void> {
-    await this.request('/account', { method: 'DELETE' });
+  async deleteAccount(confirmToken?: string): Promise<void> {
+    await this.request('/account', {
+      method: 'DELETE',
+      ...(confirmToken ? { body: JSON.stringify({ confirmToken }) } : {}),
+    });
     await this.tokenStore.set(null);
+  }
+
+  async requestAccountDeletion(): Promise<void> {
+    await this.request('/account/delete/request', { method: 'POST' });
   }
 
   async plans(): Promise<PlansResponse> {

@@ -7,20 +7,19 @@
  * whichever lane owns that file. This hook is the ready-to-use piece.
  */
 import { useCallback, useState } from 'react';
-import type { Chapter } from '@sotto/core';
-import { fetchImportAudio, fetchImportResult, requestLazyNarration } from './api';
+import type { Book, Chapter } from '@sotto/core';
+import { fetchImportResult, requestLazyNarration } from './api';
 import { getImportJobId } from './lazyNarrationRegistry';
-import { storeAudioAsset } from './privateAudio';
+import { withStoredAudio } from './storedAudio';
 import { useSottoStore } from '../state/store';
 
 export interface UseLazyNarrationResult {
   narrating: boolean;
   /** Narrates one chapter of a private book still tracked by a live
    * server-side import job (see lazyNarrationRegistry.ts's caveats).
-   * Returns true when narration actually happened and the store now has
-   * the updated chapter + audio; false when there was nothing to do
-   * (already narrated, no Kokoro voice for the locale, or the original
-   * job is no longer available). */
+   * Returns true when the store now has the updated chapter + audio; false
+   * when there is none to be had (no Kokoro voice for the locale, the
+   * original job is no longer available, or the download failed). */
   narrateChapter: (bookId: string, chapterIndex: number) => Promise<boolean>;
 }
 
@@ -38,16 +37,9 @@ export function useLazyNarration(): UseLazyNarrationResult {
         if (!narrated) return false;
         const result = await fetchImportResult(jobId);
         if (!result) return false;
-        const book = result.book as Parameters<typeof addPrivateBook>[0];
-        const chapters = result.chapters as Chapter[];
-        const chapterSummary = book.chapters[chapterIndex];
-        if (chapterSummary?.audio) {
-          const file = chapterSummary.audio.replace('audio/', '');
-          const bytes = await fetchImportAudio(jobId, file);
-          if (bytes) await storeAudioAsset(bookId, file, bytes);
-        }
-        await addPrivateBook(book, chapters);
-        return true;
+        const book = await withStoredAudio(jobId, result.book as Book);
+        await addPrivateBook(book, result.chapters as Chapter[]);
+        return Boolean(book.chapters[chapterIndex]?.audio);
       } finally {
         setNarrating(false);
       }

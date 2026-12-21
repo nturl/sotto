@@ -29,6 +29,7 @@ import { AppState, Linking, Platform, StyleSheet, TextInput, View } from 'react-
 import { useRoute, useRouter } from 'expo-router';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { radius, space } from '@sotto/core/theme';
+import { deleteAccount } from '../../src/cloud/accountDeletion';
 import { signInWithAppleWeb } from '../../src/cloud/appleWeb';
 import { accountBillingRow } from '../../src/cloud/billingDisplay';
 import { refreshBillingState } from '../../src/cloud/billingRefresh';
@@ -60,7 +61,8 @@ const FREE_URL = 'https://readsotto.app';
  * is the real defence; this is only about the button lying. */
 const RESEND_COOLDOWN_SECONDS = 30;
 
-type DeleteStep = 0 | 1 | 2;
+/** 3: the confirmation email is on its way. */
+type DeleteStep = 0 | 1 | 2 | 3;
 
 type SendState =
   | { phase: 'idle' }
@@ -119,6 +121,7 @@ export default function AccountScreen() {
     intent?: string | string[];
     returnTo?: string | string[];
     billing?: string | string[];
+    confirm?: string | string[];
   };
   const intent = Array.isArray(params.intent) ? params.intent[0] : params.intent;
   const creating = intent === 'start';
@@ -126,6 +129,7 @@ export default function AccountScreen() {
   const sessionToken = Array.isArray(params.session) ? params.session[0] : params.session;
   const paidParam = Array.isArray(params.paid) ? params.paid[0] : params.paid;
   const billingParam = Array.isArray(params.billing) ? params.billing[0] : params.billing;
+  const confirmToken = Array.isArray(params.confirm) ? params.confirm[0] : params.confirm;
   const confirmedPlan = me.status === 'signed-in' ? me.me.entitlement.plan : null;
 
   // CLOUD-API.md: native's magic-link redirect is `sotto://account?session=`
@@ -142,6 +146,12 @@ export default function AccountScreen() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionToken]);
+
+  // The link in the deletion email (accountDeletion.ts): go straight back to
+  // the last step, which still asks for the word before deleting anything.
+  useEffect(() => {
+    if (confirmToken) setDeleteStep(2);
+  }, [confirmToken]);
 
   // Someone who is already signed in has nothing to do on this screen, so an
   // explicit destination wins over it: the free build sells the tutor with
@@ -340,9 +350,13 @@ export default function AccountScreen() {
 
   const deleteAccountNow = async () => {
     try {
-      await cloud.deleteAccount();
-      setDeleteStep(0);
+      const outcome = await deleteAccount(cloud, confirmToken);
       setConfirmText('');
+      if (outcome === 'emailed') {
+        setDeleteStep(3);
+        return;
+      }
+      setDeleteStep(0);
       me.refresh();
       setToast(t('account.delete.done'));
     } catch {
@@ -491,7 +505,21 @@ export default function AccountScreen() {
             />
           ) : (
             <Card style={styles.warnCard}>
-              {deleteStep === 1 ? (
+              {deleteStep === 3 ? (
+                <>
+                  <Text role="ui" size={15}>
+                    {t('account.sent.title')}
+                  </Text>
+                  <Text role="caption" color="ink2" style={styles.warnBody}>
+                    {t('account.emailSentCaption', { email: user.email })}
+                  </Text>
+                  <Button
+                    variant="secondary"
+                    title={t('common.close')}
+                    onPress={() => setDeleteStep(0)}
+                  />
+                </>
+              ) : deleteStep === 1 ? (
                 <>
                   <Text role="ui" size={15}>
                     {t('account.delete.confirmTitle')}

@@ -208,6 +208,63 @@ export function createSottoStore(persistence: Persistence): {
   useStore: SottoStore;
   hydrate(): Promise<void>;
 } {
+  /** Saved content already compared with the published copy in this run. */
+  const checkedContent = new Set<string>();
+
+  /** A saved book opens at once and offline, but its text or timings may have
+   * been corrected since. Compares it with the published copy in the
+   * background, once per run, and replaces it when they differ. */
+  async function refreshContent<T>(
+    cacheKey: string,
+    saved: T,
+    fetchPublished: () => Promise<T>,
+    show: (published: T) => void,
+  ): Promise<void> {
+    if (checkedContent.has(cacheKey)) return;
+    checkedContent.add(cacheKey);
+    try {
+      const published = await fetchPublished();
+      const json = JSON.stringify(published);
+      if (json === JSON.stringify(saved)) return;
+      show(published);
+      await persistence.setItem(cacheKey, json);
+    } catch {
+      checkedContent.delete(cacheKey); // offline: the next open checks again
+    }
+  }
+
+  function refreshBook(locale: string | undefined, bookId: string, saved: Book): void {
+    if (!locale || bookId.startsWith('private-')) return;
+    void refreshContent(
+      `sotto.content.book.${bookId}`,
+      saved,
+      () => fetchBook(locale, bookId),
+      (book) => {
+        useStore.setState((s) => ({ books: { ...s.books, [bookId]: book } }));
+        void warmBookCache(bookCacheUrls(locale, book));
+      },
+    );
+  }
+
+  function refreshChapter(
+    locale: string | undefined,
+    bookId: string,
+    chapterId: string,
+    file: string,
+    saved: Chapter,
+  ): void {
+    if (!locale || bookId.startsWith('private-')) return;
+    void refreshContent(
+      `sotto.content.chapter.${bookId}.${chapterId}`,
+      saved,
+      () => fetchChapter(locale, bookId, file),
+      (chapter) =>
+        useStore.setState((s) => ({
+          chapters: { ...s.chapters, [`${bookId}:${chapterId}`]: chapter },
+        })),
+    );
+  }
+
   const useStore = create<SottoState>()((set, get) => ({
     preferences: { ...DEFAULT_PREFERENCES },
     setPreference: (key, value) =>
@@ -234,7 +291,12 @@ export function createSottoStore(persistence: Persistence): {
     },
     loadBook: async (bookId) => {
       const existing = get().books[bookId];
-      if (existing) return existing;
+      if (existing) {
+        // Also here: the first call can come before the packs (so before the
+        // locale) are known.
+        refreshBook(get().bookLocale(bookId), bookId, existing);
+        return existing;
+      }
       // Private books never live on a server — check on-device storage
       // first (and only), by convention (bookId prefix from pipeline.ts).
       if (bookId.startsWith('private-')) {
@@ -248,12 +310,14 @@ export function createSottoStore(persistence: Persistence): {
         set((s) => ({ books: { ...s.books, [bookId]: cached } }));
         const cachedLocale = get().bookLocale(bookId);
         if (cachedLocale) void warmBookCache(bookCacheUrls(cachedLocale, cached));
+        refreshBook(cachedLocale, bookId, cached);
         return cached;
       }
       const locale = get().bookLocale(bookId);
       if (!locale) return undefined;
       try {
         const book = await fetchBook(locale, bookId);
+        checkedContent.add(cacheKey);
         set((s) => ({ books: { ...s.books, [bookId]: book } }));
         void persistence.setItem(cacheKey, JSON.stringify(book));
         void warmBookCache(bookCacheUrls(locale, book));
@@ -265,7 +329,10 @@ export function createSottoStore(persistence: Persistence): {
     loadChapter: async (bookId, chapterId, file) => {
       const cacheStateKey = `${bookId}:${chapterId}`;
       const existing = get().chapters[cacheStateKey];
-      if (existing) return existing;
+      if (existing) {
+        refreshChapter(get().bookLocale(bookId), bookId, chapterId, file, existing);
+        return existing;
+      }
       if (bookId.startsWith('private-')) {
         const stored = safeParse<Chapter>(
           await persistence.getItem(privateChapterKey(bookId, chapterId)),
@@ -277,12 +344,14 @@ export function createSottoStore(persistence: Persistence): {
       const cached = safeParse<Chapter>(await persistence.getItem(cacheKey));
       if (cached) {
         set((s) => ({ chapters: { ...s.chapters, [cacheStateKey]: cached } }));
+        refreshChapter(get().bookLocale(bookId), bookId, chapterId, file, cached);
         return cached;
       }
       const locale = get().bookLocale(bookId);
       if (!locale) return undefined;
       try {
         const chapter = await fetchChapter(locale, bookId, file);
+        checkedContent.add(cacheKey);
         set((s) => ({ chapters: { ...s.chapters, [cacheStateKey]: chapter } }));
         void persistence.setItem(cacheKey, JSON.stringify(chapter));
         return chapter;

@@ -180,6 +180,8 @@ interface LlmCallOpts {
   baseUrl: string;
   model: string;
   backend?: LlmBackend;
+  /** The words come from a reader's own book: keep the reply out of the log. */
+  privateText?: boolean;
 }
 
 /** One chat-completions call returning the raw message content. */
@@ -269,7 +271,10 @@ async function callForWordMap(
     if (attempt < 2) return callForWordMap(label, system, user, opts, attempt + 1);
     if (content) {
       console.error(
-        `${label}: giving up after ${attempt + 1} attempts (finish_reason: ${finishReason ?? 'unknown'}); raw LLM content (first 2000 chars):\n${content.slice(0, 2000)}`,
+        `${label}: giving up after ${attempt + 1} attempts (finish_reason: ${finishReason ?? 'unknown'})` +
+          (opts.privateText
+            ? ''
+            : `; raw LLM content (first 2000 chars):\n${content.slice(0, 2000)}`),
       );
     }
     throw err;
@@ -311,6 +316,7 @@ export async function fillGlossesBatch(
     backend?: LlmBackend;
     /** Also ask for lemma + grammar in the same call (build does; import does not). */
     withGrammar?: boolean;
+    privateText?: boolean;
   },
 ): Promise<Record<string, GlossFillEntry>> {
   if (words.length === 0) return {};

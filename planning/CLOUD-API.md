@@ -5,7 +5,7 @@ Lanes C1-C4 implement these in `sotto-cloud`; Lane S codes the client `HttpCloud
 ## Accounts (C1)
 - `POST /auth/apple` `{ identityToken, kind: 'native'|'web', fullName? }` -> `{ user, session?: { token, expiresAt } }` (token only for native).
 - `POST /auth/magic-link` `{ email, kind }` -> `200 {}` always.
-- `GET /auth/magic-link/verify?token=` -> web: sets cookie, 302 to `APP_BASE_URL/account`; native: 302 to `sotto://account?session=<token>`.
+- `GET /auth/magic-link/verify?token=` -> a page that POSTs the same address. `POST` -> web: sets cookie, 302 to `APP_BASE_URL/account`; native: 302 to `sotto://account?session=<token>`.
 - `POST /auth/sign-out` -> 204. `DELETE /account` -> 204 (requires re-auth within 10 min or a confirmation token from `POST /account/delete/request`).
 - `GET /me` -> `{ user: { id, email }, entitlement: { plan: 'free'|'standard'|'plus', tutorMinutesCap, tutorMinutesUsed, tutorMinutesRemaining, importBooksCap, importsUsed, renewsAt: string|null, provider: 'none'|'cascade-openai'|'cascade-open'|'realtime-mini'|'realtime' } }`; 401 when signed out.
 

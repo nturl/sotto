@@ -309,6 +309,23 @@ describe('createToolContext (the tutor tool path, CONTRACTS §5c)', () => {
     });
   });
 
+  it('mark_section_complete on an earlier chapter moves on to the next one', async () => {
+    const chapters = ['one', 'two'].map((id, i) => ({ id, title: id, order: i + 1, file: id }));
+    useStore.setState((s) => ({ books: { ...s.books, b: { bookId: 'b', chapters } as never } }));
+
+    const result = await createToolContext(useStore, 'b', 'one', 'fr-FR', 'en').markComplete();
+    expect(result).toEqual({ ok: true, advanced: true });
+    expect(useStore.getState().completedBooks).not.toContain('b');
+    expect(useStore.getState().progress.b).toMatchObject({
+      chapterId: 'two',
+      percentComplete: 0.5,
+    });
+
+    await createToolContext(useStore, 'b', 'two', 'fr-FR', 'en').markComplete();
+    expect(useStore.getState().completedBooks).toContain('b');
+    expect(useStore.getState().progress.b?.percentComplete).toBe(1);
+  });
+
   it('mark_section_complete marks the book completed', async () => {
     const ctx = createToolContext(useStore, 'fr-chat-botte', 'fr-chat-botte-01', 'fr-FR', 'en');
     const result = await ctx.markComplete();

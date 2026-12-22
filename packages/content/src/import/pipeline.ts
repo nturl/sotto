@@ -93,6 +93,34 @@ interface DraftChapter {
   blocks: DraftBlock[];
 }
 
+/**
+ * Splits a Chinese sentence into words. The books we publish arrive with a
+ * space between words (`tokenizeSentence`'s 'presegmented'); a reader's file
+ * is ordinary Chinese, where that would make each sentence one long word.
+ */
+function segmentChinese(sentence: string): ReturnType<typeof tokenizeSentence> {
+  const isHan = (text: string | undefined) => /\p{Script=Han}/u.test(text ?? '');
+  const tokens: ReturnType<typeof tokenizeSentence> = [];
+  let afterSpace = false;
+  for (const { segment, isWordLike } of new Intl.Segmenter('zh', {
+    granularity: 'word',
+  }).segment(sentence)) {
+    if (segment.trim() === '') {
+      afterSpace = true;
+      continue;
+    }
+    tokens.push({
+      text: segment,
+      normalized: segment.toLowerCase(),
+      isWord: Boolean(isWordLike),
+      // Kept only inside a foreign phrase ("Harry Potter").
+      spaceBefore: afterSpace && !isHan(segment) && !isHan(tokens.at(-1)?.text),
+    });
+    afterSpace = false;
+  }
+  return tokens;
+}
+
 function draftChapters(
   parsed: ParsedDocument,
   strategy: 'latin' | 'presegmented',
@@ -103,7 +131,8 @@ function draftChapters(
     blocks: chapter.paragraphs.map((paragraph) => ({
       sentences: splitSentences(paragraph, typography).map((text) => ({
         text,
-        tokens: tokenizeSentence(text, strategy),
+        tokens:
+          strategy === 'presegmented' ? segmentChinese(text) : tokenizeSentence(text, strategy),
       })),
     })),
   }));
@@ -130,7 +159,9 @@ function sentenceDisplayText(
   strategy: 'latin' | 'presegmented',
   original: string,
 ): string {
-  if (strategy === 'presegmented') return tokens.map((t) => t.text).join('');
+  if (strategy === 'presegmented') {
+    return tokens.map((t) => (t.spaceBefore ? ` ${t.text}` : t.text)).join('');
+  }
   return original;
 }
 
@@ -222,6 +253,29 @@ function assembleChapters(
   return { chapters, summaries, wordTokenCount };
 }
 
+/** Runs one batch, then asks once more for whatever the model left out. What
+ * it leaves out twice stays blank: the rest of the book is worth keeping. */
+async function askForAll<T, R>(
+  batch: T[],
+  keyOf: (item: T) => string,
+  ask: (items: T[]) => Promise<Record<string, R>>,
+  isWhole: (answer: R) => boolean = () => true,
+): Promise<Record<string, R>> {
+  const answers = await ask(batch);
+  const missing = (item: T): boolean => {
+    const answer = answers[keyOf(item)];
+    return !answer || !isWhole(answer);
+  };
+  const left = batch.filter(missing);
+  if (left.length === 0) return answers;
+  const again = await ask(left).catch((): Record<string, R> => ({}));
+  for (const key of left.map(keyOf)) {
+    const answer = again[key];
+    if (answer && (!answers[key] || isWhole(answer))) answers[key] = answer;
+  }
+  return answers;
+}
+
 // ---- gloss fill ------------------------------------------------------------
 
 async function fillAllGlosses(
@@ -229,8 +283,11 @@ async function fillAllGlosses(
   opts: ImportOptions,
   needsPinyin: boolean,
   contentLanguageName: string,
+  ownCatalog: string,
   report: (done: number, total: number) => void,
 ): Promise<Map<string, Record<string, string>>> {
+  // A word's gloss in the book's own language is the word itself.
+  const wanted = GLOSS_LOCALES.filter((locale) => locale !== ownCatalog);
   const glossary = new Map<string, Record<string, string>>();
   const words = [...missingByWord.keys()];
   const batches = chunk(words, GLOSS_FILL_BATCH_SIZE);
@@ -238,9 +295,15 @@ async function fillAllGlosses(
   report(done, batches.length);
   for (const batch of batches) {
     if (opts.signal?.aborted) throw new DOMException('aborted', 'AbortError');
-    const result = await fillGlossesBatch(
-      batch.map((word) => ({ word, contextSentence: missingByWord.get(word) ?? word })),
-      { baseUrl: opts.llm.baseUrl, model: opts.llm.model, needsPinyin, contentLanguageName },
+    const result = await askForAll(
+      batch,
+      (word) => word,
+      (words) =>
+        fillGlossesBatch(
+          words.map((word) => ({ word, contextSentence: missingByWord.get(word) ?? word })),
+          { ...opts.llm, needsPinyin, contentLanguageName, privateText: true },
+        ),
+      (entry) => wanted.every((locale) => entry.glosses[locale]),
     );
     for (const word of batch) {
       const entry = result[word];
@@ -296,15 +359,20 @@ async function translateAllSentences(
     const batches = chunk(refs, TRANSLATE_BATCH_SIZE);
     for (const batch of batches) {
       if (opts.signal?.aborted) throw new DOMException('aborted', 'AbortError');
-      const result = await translateSentencesBatch(
-        batch.map((r) => ({ key: r.key, text: r.sentence.text })),
-        {
-          baseUrl: opts.llm.baseUrl,
-          model: opts.llm.model,
-          targetLocaleName: TARGET_LOCALE_NAMES[locale] ?? locale,
-          contentLanguageName,
-          targetLocale: locale,
-        },
+      const result = await askForAll(
+        batch,
+        (r) => r.key,
+        (sentences) =>
+          translateSentencesBatch(
+            sentences.map((r) => ({ key: r.key, text: r.sentence.text })),
+            {
+              ...opts.llm,
+              targetLocaleName: TARGET_LOCALE_NAMES[locale] ?? locale,
+              contentLanguageName,
+              targetLocale: locale,
+              privateText: true,
+            },
+          ),
       );
       for (const r of batch) {
         const translated = result[r.key];
@@ -433,6 +501,7 @@ export async function importBook(
     opts,
     needsPinyin,
     language.localizedNames.en,
+    language.catalog,
     (done, total) => emit({ stage: 'glossing', done, total }),
   );
   elapsed.glossing = Date.now() - started.glossing;
@@ -463,10 +532,13 @@ export async function importBook(
   // path for narrate: 'first'). --------------------------------------------
   started.narrating = Date.now();
   const audio = new Map<string, Uint8Array>();
-  const wordCountTotal = parsed.chapters.reduce(
-    (sum, c) => sum + c.paragraphs.reduce((s, p) => s + wordCount(p), 0),
-    0,
-  );
+  const wordCountTotal =
+    language.tokenizer === 'presegmented'
+      ? wordTokenCount
+      : parsed.chapters.reduce(
+          (sum, c) => sum + c.paragraphs.reduce((s, p) => s + wordCount(p), 0),
+          0,
+        );
 
   if (opts.narrate !== 'none') {
     if (!opts.tts || !opts.stt) {

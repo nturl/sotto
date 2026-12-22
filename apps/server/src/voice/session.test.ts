@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { VoiceSession, type Logger } from './session.js';
-import type { Vad, VadEvent } from './vad.js';
+import { EnergyVad, type Vad, type VadEvent } from './vad.js';
 import type { ServerMessage, SessionOptions } from './types.js';
 
 // ---- Test doubles ----
@@ -458,6 +458,30 @@ describe('VoiceSession', () => {
     expect(session.getState()).toBe('listening');
   });
 
+  it.each([
+    ['muting', { t: 'mute', muted: true }, { t: 'mute', muted: false }],
+    [
+      'switching to hold-to-talk',
+      { t: 'turn_detection', mode: 'push' },
+      { t: 'turn_detection', mode: 'auto' },
+    ],
+  ] as const)('hears the first sentence after %s mid-sentence and back', async (_name, off, on) => {
+    const stt = vi.fn(() => Response.json({ text: '' }));
+    const { session } = makeSession(new EnergyVad(), makeFetch({ stt }));
+    const say = async (ms: number, level: number) => {
+      for (let at = 0; at < ms; at += 20)
+        await session.receiveAudioFrame(new Uint8Array(new Int16Array(320).fill(level).buffer));
+    };
+
+    await say(400, 8000);
+    await session.receiveMessage(off);
+    await session.receiveMessage(on);
+    await say(400, 8000);
+    await say(1100, 0);
+    await flushMicrotasks();
+    expect(stt).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps an in-flight tutor turn active when turn detection changes', async () => {
     const vad = new ScriptedVad();
     let resolveLlm!: (response: Response) => void;
@@ -588,5 +612,128 @@ describe('VoiceSession', () => {
       final: true,
     });
     expect(sent).toContainEqual({ t: 'caption', speaker: 'tutor', text: 'Bien sûr.', final: true });
+  });
+
+  /** Answers the first LLM call with a tutor turn whose speech never finishes. */
+  function stalledFirstTurn() {
+    let llmCalls = 0;
+    const bodies: string[] = [];
+    let ttsCalls = 0;
+    const fetchImpl = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.includes('/chat/completions')) {
+        bodies.push(String(init?.body));
+        llmCalls += 1;
+        return new Response(
+          sseStream([textDelta(llmCalls === 1 ? 'Première réponse.' : 'Deuxième réponse.')]),
+        );
+      }
+      ttsCalls += 1;
+      return ttsCalls === 1
+        ? new Response(controllablePcmStream(init?.signal ?? undefined).stream)
+        : new Response(pcmStream(4800));
+    }) as unknown as typeof fetch;
+    return { fetchImpl, bodies };
+  }
+
+  it.each([
+    ['typed message', { t: 'text', text: 'Attends.' } as const],
+    ['mode change', { t: 'mode', mode: 'discuss' } as const],
+  ])('a %s cuts off the tutor turn already speaking', async (_label, message) => {
+    const { fetchImpl } = stalledFirstTurn();
+    const { session, sent } = makeSession(new ScriptedVad(), fetchImpl);
+    void session.receiveMessage({ t: 'text', text: 'Lis.' });
+    await flushMicrotasks(50);
+    expect(session.getState()).toBe('speaking');
+
+    await session.receiveMessage(message);
+    await flushMicrotasks(50);
+
+    const audio = sent.filter((m) => m.t === 'audio_start' || m.t === 'audio_end');
+    expect(audio.map((m) => [m.t, 'cancelled' in m && m.cancelled === true])).toEqual([
+      ['audio_start', false],
+      ['audio_end', true],
+      ['audio_start', false],
+      ['audio_end', false],
+    ]);
+    expect(session.getState()).toBe('listening');
+  });
+
+  it('asks for no more tools once the learner interrupts', async () => {
+    const call = (index: number) => ({
+      index,
+      id: `call_${index}`,
+      function: { name: 'mark_section_complete', arguments: '{}' },
+    });
+    let llmCalls = 0;
+    const fetchImpl = makeFetch({
+      llm: () =>
+        new Response(
+          sseStream(
+            llmCalls++ === 0
+              ? [{ choices: [{ delta: { tool_calls: [call(0), call(1)] } }] }]
+              : [textDelta('Bien.')],
+          ),
+          { status: 200 },
+        ),
+      tts: () => new Response(pcmStream(100), { status: 200 }),
+    });
+    const { session, sent } = makeSession(new ScriptedVad(), fetchImpl);
+    const asked = () => sent.filter((m) => m.t === 'tool_call').length;
+    void session.receiveMessage({ t: 'text', text: 'Finish the chapter' });
+    for (let i = 0; i < 50 && asked() === 0; i++) await flushMicrotasks(1);
+    void session.receiveMessage({ t: 'text', text: 'Stop, not yet' });
+    for (let i = 0; i < 50 && llmCalls < 2; i++) await flushMicrotasks(1);
+    await flushMicrotasks(20);
+    expect(asked()).toBe(1);
+  });
+
+  it('an interrupted turn does not mark the next one as finished', async () => {
+    let resolveSecond!: (response: Response) => void;
+    let llmCalls = 0;
+    const fetchImpl = vi.fn((url: string, init?: RequestInit) => {
+      if (url.includes('/audio/speech'))
+        return Promise.resolve(
+          new Response(controllablePcmStream(init?.signal ?? undefined).stream),
+        );
+      llmCalls += 1;
+      if (llmCalls === 1)
+        return Promise.resolve(new Response(sseStream([textDelta('Première réponse.')])));
+      return new Promise<Response>((resolve) => {
+        resolveSecond = resolve;
+      });
+    }) as unknown as typeof fetch;
+    const { session } = makeSession(new ScriptedVad(), fetchImpl);
+    void session.receiveMessage({ t: 'text', text: 'Lis.' });
+    await flushMicrotasks(50);
+    void session.receiveMessage({ t: 'text', text: 'Attends.' });
+    await flushMicrotasks(50);
+    expect(session.getState()).toBe('thinking');
+
+    // The second turn must still be the one that an interrupt cancels.
+    await session.receiveMessage({ t: 'interrupt' });
+    resolveSecond(new Response(sseStream([textDelta('Trop tard.')])));
+    await flushMicrotasks(50);
+    expect(session.getState()).toBe('listening');
+  });
+
+  it('does not time out as idle while the learner is still hearing the tutor', async () => {
+    vi.useFakeTimers();
+    try {
+      const twoMinutes = 24_000 * 2 * 120;
+      const { session, endedReasons } = makeSession(
+        new ScriptedVad(),
+        makeFetch({
+          llm: () => new Response(sseStream([textDelta('Une longue lecture.')])),
+          tts: () => new Response(pcmStream(twoMinutes)),
+        }),
+      );
+      await session.receiveMessage({ t: 'text', text: 'Lis tout le chapitre.' });
+      await vi.advanceTimersByTimeAsync(121_000);
+      expect(endedReasons).toEqual([]);
+      await vi.advanceTimersByTimeAsync(90_000);
+      expect(endedReasons).toEqual(['idle']);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

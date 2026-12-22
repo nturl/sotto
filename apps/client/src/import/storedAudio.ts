@@ -28,3 +28,16 @@ export async function withStoredAudio(jobId: string, book: Book): Promise<Book> 
   );
   return { ...book, chapters };
 }
+
+/** Where the audio a saved book lists can be played from. A book saved before
+ * `withStoredAudio` can list a file that never downloaded; `repair` gets it. */
+export async function findStoredAudio(
+  bookId: string,
+  audio: string,
+  repair: () => Promise<boolean>,
+): Promise<string | undefined> {
+  const file = audio.replace(/^audio\//, '');
+  const uri = await getAudioAssetUrl(bookId, file);
+  if (uri || !(await repair())) return uri;
+  return getAudioAssetUrl(bookId, file);
+}

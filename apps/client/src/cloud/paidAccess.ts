@@ -49,7 +49,7 @@ export function usePaidAccess(enabled: boolean): { status: PaidAccess; refresh: 
   }, [enabled, nonce]);
 
   useEffect(() => {
-    if (!enabled || typeof window === 'undefined') return;
+    if (!enabled || typeof document === 'undefined') return;
     const refresh = () => {
       setStatus('checking');
       setNonce((n) => n + 1);

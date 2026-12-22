@@ -67,6 +67,39 @@ describe('parseEpub', () => {
     expect(doc.chapters[1]?.paragraphs).toEqual(['Second chapter text.']);
   });
 
+  it('finds chapters whose file names are percent-encoded in the manifest', () => {
+    const epub = buildEpub({
+      'META-INF/container.xml': CONTAINER_XML,
+      'OEBPS/content.opf': opfXml(['Chapitre%201.xhtml', '%C3%A9t%C3%A9.xhtml', '100%.xhtml']),
+      'OEBPS/Chapitre 1.xhtml': '<html><body><p>Un.</p></body></html>',
+      'OEBPS/Chapitre%201.xhtml': '<html><body><p>Not this one.</p></body></html>',
+      'OEBPS/été.xhtml': '<html><body><p>Deux.</p></body></html>',
+      'OEBPS/100%.xhtml': '<html><body><p>Trois.</p></body></html>',
+    });
+    expect(parseEpub(epub).chapters.map((c) => c.paragraphs)).toEqual([
+      ['Un.'],
+      ['Deux.'],
+      ['Trois.'],
+    ]);
+  });
+
+  it('keeps a word whole when part of it is styled', () => {
+    const paragraph = (html: string) =>
+      parseEpub(
+        buildEpub({
+          'META-INF/container.xml': CONTAINER_XML,
+          'OEBPS/content.opf': opfXml(['ch1.xhtml']),
+          'OEBPS/ch1.xhtml': `<html><body>${html}</body></html>`,
+        }),
+      ).chapters[0]?.paragraphs;
+    expect(
+      paragraph('<p><span class="cap">I</span>l était, dit M<sup>me</sup> <i>B</i>.</p>'),
+    ).toEqual(['Il était, dit Mme B.']);
+    // A note number is not part of the word, and table cells are not one word.
+    expect(paragraph('<p>mot<sup><a href="#n1">1</a></sup></p>')).toEqual(['mot 1']);
+    expect(paragraph('<table><tr><td>un</td><td>deux</td></tr></table>')).toEqual(['un deux']);
+  });
+
   it('decodes HTML entities and strips tags', () => {
     const epub = buildEpub({
       'META-INF/container.xml': CONTAINER_XML,

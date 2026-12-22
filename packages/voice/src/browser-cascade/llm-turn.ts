@@ -297,6 +297,7 @@ export class TutorTurnRunner {
       this.deps.onState('thinking');
 
       for (const tc of toolCalls) {
+        if (signal.aborted) break;
         let args: unknown = {};
         try {
           args = tc.arguments.trim() ? JSON.parse(tc.arguments) : {};

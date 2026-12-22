@@ -33,6 +33,9 @@ export interface Entitlement {
    * only renders the narrated block when this is a positive number. */
   narratedMinutesCap?: number;
   renewsAt: string | null;
+  /** When used minutes and imports go back to zero: monthly, even on a yearly
+   * plan. Null when they will not. Absent on older servers. */
+  allowanceResetsAt?: string | null;
   /** Explicit billing copy from newer servers; optional for compatibility. */
   billingEndsAt?: string | null;
   billingStatus?: BillingStatus | null;

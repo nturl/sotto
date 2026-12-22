@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Entitlement } from './types';
-import { accountBillingRow } from './billingDisplay';
+import { accountBillingRow, allowanceResetDate } from './billingDisplay';
 
 const BASE: Entitlement = {
   plan: 'standard',
@@ -13,6 +13,21 @@ const BASE: Entitlement = {
   billingEndsAt: '2026-10-09T00:00:00.000Z',
   provider: 'cascade-openai',
 };
+
+describe('allowanceResetDate', () => {
+  it('uses the monthly reset, not the yearly renewal', () => {
+    const at = '2026-02-09T00:00:00.000Z';
+    expect(allowanceResetDate({ ...BASE, allowanceResetsAt: at })).toBe(at);
+  });
+
+  it('shows no date when the allowance will not come back', () => {
+    expect(allowanceResetDate({ ...BASE, allowanceResetsAt: null })).toBeNull();
+  });
+
+  it('falls back to the renewal date on an older server', () => {
+    expect(allowanceResetDate(BASE)).toBe(BASE.renewsAt);
+  });
+});
 
 describe('accountBillingRow', () => {
   it('labels an active paid period as a renewal', () => {

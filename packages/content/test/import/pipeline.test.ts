@@ -113,6 +113,95 @@ describe('importBook', () => {
     expect(events.some((e) => e.stage === 'translating')).toBe(true);
   });
 
+  const plain = {
+    llm: { baseUrl: 'http://llm.test/v1', model: 'test-model' },
+    narrate: 'none' as const,
+  };
+
+  it('splits Chinese, which has no spaces, into words the reader can tap', async () => {
+    global.fetch = fakeLlmFetch();
+    const result = await importBook(
+      {
+        bytes: new TextEncoder().encode('我喜欢学习中文。《Harry Potter》很好看！'),
+        filename: 'a.txt',
+      },
+      { ...plain, contentLocale: 'zh-CN' },
+    );
+    const sentences = result.chapters[0]!.blocks.flatMap((b) => b.sentences);
+    expect(sentences.map((s) => s.text)).toEqual(['我喜欢学习中文。', '《Harry Potter》很好看！']);
+    const words = sentences.map((s) => s.tokens.filter((t) => t.isWord).map((t) => t.text));
+    expect(words[0]).toEqual(['我', '喜欢', '学习', '中文']);
+    expect(words[1]!.slice(0, 2)).toEqual(['Harry', 'Potter']);
+    expect(sentences[0]!.tokens.find((t) => t.text === '喜欢')?.glosses?.en).toBe('喜欢-en');
+  });
+
+  /** `fakeLlmFetch` that leaves one item out of the first reply containing it. */
+  function forgetfulLlmFetch(item: string): typeof fetch {
+    const llm = fakeLlmFetch();
+    const forgot = new Set<string>();
+    return (async (input: string, init?: RequestInit) => {
+      const body = String(init?.body);
+      const res = await llm(input, init);
+      const reply = (await res.json()) as { choices: { message: { content: string } }[] };
+      const content = JSON.parse(reply.choices[0]!.message.content) as Record<string, unknown>;
+      const system = body.slice(0, body.indexOf('"role":"user"'));
+      if (item in content && !forgot.has(system.slice(0, 400))) {
+        forgot.add(system.slice(0, 400));
+        delete content[item];
+      }
+      return Response.json({ choices: [{ message: { content: JSON.stringify(content) } }] });
+    }) as unknown as typeof fetch;
+  }
+
+  it('asks again for a word or a sentence the model left out', async () => {
+    const source = {
+      bytes: new TextEncoder().encode('Le petit chat dort. Il rêve de poissons.'),
+      filename: 'chat.txt',
+    };
+    global.fetch = forgetfulLlmFetch('chat');
+    let result = await importBook(source, { ...plain, contentLocale: 'fr-FR' });
+    let sentences = result.chapters[0]!.blocks.flatMap((b) => b.sentences);
+    expect(sentences[0]!.tokens.find((t) => t.text === 'chat')?.glosses?.en).toBe('chat-en');
+
+    // An entry with some languages missing is not an answer either.
+    const llm = fakeLlmFetch();
+    let first = true;
+    global.fetch = (async (input: string, init?: RequestInit) => {
+      const res = await llm(input, init);
+      const reply = (await res.json()) as { choices: { message: { content: string } }[] };
+      const content = JSON.parse(reply.choices[0]!.message.content) as Record<string, unknown>;
+      if (first && 'chat' in content) content.chat = { fr: 'chat' };
+      first = false;
+      return Response.json({ choices: [{ message: { content: JSON.stringify(content) } }] });
+    }) as unknown as typeof fetch;
+    result = await importBook(source, { ...plain, contentLocale: 'fr-FR' });
+    sentences = result.chapters[0]!.blocks.flatMap((b) => b.sentences);
+    expect(sentences[0]!.tokens.find((t) => t.text === 'chat')?.glosses?.en).toBe('chat-en');
+
+    global.fetch = forgetfulLlmFetch('0.0.1');
+    result = await importBook(source, { ...plain, contentLocale: 'fr-FR' });
+    sentences = result.chapters[0]!.blocks.flatMap((b) => b.sentences);
+    expect(sentences[1]!.translations.en).toBeTruthy();
+  });
+
+  it("never prints a private book's text when the model keeps failing", async () => {
+    const secret = `secret${randomUUID().slice(0, 8)}`;
+    global.fetch = (async () =>
+      Response.json({ choices: [{ message: { content: `${secret} is not JSON` } }] })) as never;
+    const print = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      await expect(
+        importBook(
+          { bytes: new TextEncoder().encode(`Bonjour ${secret}.`), filename: 'a.txt' },
+          { ...plain, contentLocale: 'fr-FR' },
+        ),
+      ).rejects.toThrow();
+      expect(JSON.stringify(print.mock.calls)).not.toContain(secret);
+    } finally {
+      print.mockRestore();
+    }
+  });
+
   /** `fakeLlmFetch` plus the two speech services; `failSpeech` makes the TTS
    * service refuse any sentence containing it. */
   function fakeNarrationFetch(failSpeech?: string): typeof fetch {
@@ -152,6 +241,11 @@ describe('importBook', () => {
     expect(tokens.length).toBeGreaterThan(0);
     // No timings from the sentence that did work: there is no audio to match.
     expect(tokens.filter((t) => t.startMs != null)).toEqual([]);
+
+    // Asking again can fail too, and the server logs why: not with the text.
+    await expect(narrateChapter(result, 0, narrated)).rejects.toThrow(
+      /^[^"]*request failed \(\d+\)$/,
+    );
 
     // The reader asks again for a chapter with no audio.
     global.fetch = fakeNarrationFetch();

@@ -25,6 +25,7 @@ import type { Persistence } from '../platform/persistence.types';
 import type { OwnProviderStatus } from '../voice/ownProviderStatus';
 import { hasByokKey } from '../voice/byokKey';
 import { warmBookCache } from '../platform/swCache';
+import { isSameToken } from './vocabulary';
 import { assetUrl, fetchBook, fetchChapter, fetchPacks } from './contentApi';
 import {
   PRIVATE_INDEX_KEY,
@@ -111,7 +112,12 @@ export interface SottoState {
   // ---- vocabulary ----
   savedWords: SavedWord[];
   saveWord(word: SavedWord): void;
-  removeWord(ref: { savedWordId?: string; tokenId?: string; bookId?: string }): boolean;
+  removeWord(ref: {
+    savedWordId?: string;
+    tokenId?: string;
+    bookId?: string;
+    chapterId?: string;
+  }): boolean;
   rateWord(savedWordId: string, rating: ReviewRating, now?: Date): void;
 
   // ---- session (voice) ----
@@ -425,7 +431,7 @@ export function createSottoStore(persistence: Persistence): {
     savedWords: [],
     saveWord: (word) =>
       set((s) => ({
-        savedWords: s.savedWords.some((w) => w.tokenId === word.tokenId && w.bookId === word.bookId)
+        savedWords: s.savedWords.some((w) => isSameToken(w, word))
           ? s.savedWords
           : [...s.savedWords, word],
       })),
@@ -434,7 +440,11 @@ export function createSottoStore(persistence: Persistence): {
       const after = before.filter((w) => {
         if (ref.savedWordId) return w.id !== ref.savedWordId;
         if (ref.tokenId)
-          return !(w.tokenId === ref.tokenId && (!ref.bookId || w.bookId === ref.bookId));
+          return !(
+            w.tokenId === ref.tokenId &&
+            (!ref.bookId || w.bookId === ref.bookId) &&
+            (!ref.chapterId || w.chapterId === ref.chapterId)
+          );
         return true;
       });
       if (after.length === before.length) return false;
@@ -592,6 +602,8 @@ export function createSottoStore(persistence: Persistence): {
         hasByokKey(),
       ]);
     const preferences = safeParse<UserPreferences>(prefsRaw);
+    // Settings used to store Chinese without a script, which matches no book.
+    if (preferences?.learningLocale === 'zh') preferences.learningLocale = 'zh-CN';
     const progressData = safeParse<{ progress: ReadingProgress[]; completedBooks: string[] }>(
       progressRaw,
     );

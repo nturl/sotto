@@ -472,6 +472,12 @@ function beginSession(params: StartSessionParams): void {
   attach(provider, isRealtimeAttempt);
 }
 
+/** The chapter a running session for this book was started on. Finishing a
+ * chapter with the tutor moves the saved progress on, not the session. */
+export function activeChapterFor(bookId: string): string | undefined {
+  return active?.bookId === bookId ? active.chapterId : undefined;
+}
+
 /** True when a session is already running for this book (so the hook
  * should attach/resume rather than start a fresh connection). */
 export function isSessionActiveFor(bookId: string): boolean {
@@ -501,6 +507,7 @@ export function resumeSessionUI(): void {
 export function setMode(mode: TutorMode): void {
   if (!active) return;
   active.provider.setMode(mode);
+  if (lastStartParams) lastStartParams = { ...lastStartParams, mode };
   useSottoStore.getState().patchSessionRecord({ mode });
 }
 
@@ -588,11 +595,10 @@ export function endSession(): void {
   useSottoStore.getState().clearSessionEphemeral();
 }
 
-if (typeof window !== 'undefined') {
-  if (typeof document !== 'undefined') {
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') suspendForBackground();
-    });
-  }
+// Browsers only. React Native defines `window` too, without its events.
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') suspendForBackground();
+  });
   window.addEventListener('pagehide', endSession);
 }

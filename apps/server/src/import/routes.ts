@@ -10,6 +10,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Config } from '../config.js';
 import { isLoopbackHost, isOriginAllowed, parseAllowedOrigins } from '../security.js';
+import { contentLocales } from '@sotto/core';
 import { ImportError, narrateChapter, type NarrationMode } from '@sotto/content/import';
 import { ImportJobRegistry } from './jobs.js';
 
@@ -27,7 +28,7 @@ const MAX_SSE_STREAM_MS = 60 * 60_000;
 const DEFAULT_CORS_ORIGINS = 'http://localhost:8081,http://127.0.0.1:8081,http://localhost:8082';
 
 const importFieldsSchema = z.object({
-  locale: z.string().min(2),
+  locale: z.string().refine((locale) => contentLocales().includes(locale)),
   narrate: z.enum(['none', 'first', 'all']).default('first'),
   level: z.enum(['A0', 'A1', 'A2', 'B1', 'B2', 'C1']).optional(),
 });

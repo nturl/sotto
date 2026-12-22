@@ -93,6 +93,16 @@ describe('createSottoStore persistence round trip', () => {
     expect(state.sessionRecord).toEqual(SESSION);
   });
 
+  it('repairs a stored learning language that names no script', async () => {
+    const persistence = createFakePersistence();
+    const a = createSottoStore(persistence);
+    await a.hydrate();
+    a.useStore.getState().setPreference('learningLocale', 'zh');
+    const b = createSottoStore(persistence);
+    await b.hydrate();
+    expect(b.useStore.getState().preferences.learningLocale).toBe('zh-CN');
+  });
+
   it('hydrates to defaults when storage is empty', async () => {
     const persistence = createFakePersistence();
     const { useStore, hydrate } = createSottoStore(persistence);
@@ -142,6 +152,21 @@ describe('createSottoStore vocabulary + progress', () => {
     expect(useStore.getState().removeWord({ tokenId: 'unknown' })).toBe(false);
     expect(useStore.getState().removeWord({ savedWordId: SAVED_WORD.id })).toBe(true);
     expect(useStore.getState().savedWords).toEqual([]);
+  });
+
+  it('keeps two words that share a token id in different chapters', async () => {
+    const { useStore, hydrate } = createSottoStore(createFakePersistence());
+    await hydrate();
+    // Token ids restart in every chapter.
+    const other = { ...SAVED_WORD, id: 'word-2', chapterId: 'fr-chat-botte-02' };
+    useStore.getState().saveWord(SAVED_WORD);
+    useStore.getState().saveWord(other);
+    useStore.getState().saveWord({ ...other, id: 'word-3' });
+    expect(useStore.getState().savedWords).toEqual([SAVED_WORD, other]);
+
+    const { bookId, chapterId, tokenId } = other;
+    expect(useStore.getState().removeWord({ bookId, chapterId, tokenId })).toBe(true);
+    expect(useStore.getState().savedWords).toEqual([SAVED_WORD]);
   });
 
   it('setProgress + markCompleted track per-book progress and completion', async () => {

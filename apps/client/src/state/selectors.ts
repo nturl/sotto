@@ -104,7 +104,8 @@ export function selectVocabularyForBook(savedWords: SavedWord[], bookId: string)
 }
 
 /**
- * Saved words restricted to books that belong to `locale`'s pack.
+ * Saved words restricted to books in `locale`: its pack, and the learner's
+ * own imports.
  *
  * Bug fix (verification row 24): `selectBooksWithVocabulary`/
  * `selectVocabularyForBook` alone resolve across every loaded pack, so
@@ -117,9 +118,13 @@ export function selectSavedWordsForLocale(
   savedWords: SavedWord[],
   packs: Pack[],
   locale: string,
+  privateBooks: BookSummary[] = [],
 ): SavedWord[] {
-  const pack = selectPackForLocale(packs, locale);
-  const bookIds = new Set((pack?.books ?? []).map((b) => b.bookId));
+  const books = [
+    ...(selectPackForLocale(packs, locale)?.books ?? []),
+    ...privateBooks.filter((b) => b.contentLocale === locale),
+  ];
+  const bookIds = new Set(books.map((b) => b.bookId));
   return savedWords.filter((w) => bookIds.has(w.bookId));
 }
 

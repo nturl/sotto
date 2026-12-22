@@ -10,7 +10,15 @@
  * `voiceState`; it's now a real in-place toggle regardless).
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Linking,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getLanguage, type TutorMode } from '@sotto/core';
@@ -240,6 +248,20 @@ const choiceStyles = StyleSheet.create({
 });
 
 export default function VoiceScreen() {
+  return (
+    // iOS lays its keyboard over the text field; browsers and Android resize.
+    // Moving the screen up, not shrinking it, keeps the last message in view.
+    <KeyboardAvoidingView
+      style={{ flex: 1 }}
+      contentContainerStyle={{ flex: 1 }}
+      behavior={Platform.OS === 'ios' ? 'position' : undefined}
+    >
+      <VoiceScreenContent />
+    </KeyboardAvoidingView>
+  );
+}
+
+function VoiceScreenContent() {
   const t = useT();
   const router = useRouter();
   const cloud = useCloud();
@@ -466,7 +488,10 @@ export default function VoiceScreen() {
       style={[
         styles.root,
         !isDesktop && styles.rootCompact,
-        { paddingBottom: (isDesktop ? space.xl : space.sm) + insets.bottom },
+        {
+          paddingTop: (isDesktop ? space.lg : space.sm) + insets.top,
+          paddingBottom: (isDesktop ? space.xl : space.sm) + insets.bottom,
+        },
       ]}
     >
       <View style={styles.header}>

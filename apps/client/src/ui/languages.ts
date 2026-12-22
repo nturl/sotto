@@ -72,6 +72,12 @@ export const SCRIPT_OPTIONS: LanguageOption[] = [
   },
 ];
 
+/** The languages a book can be in: `LEARNING_LANGUAGES` with Chinese as its
+ * two scripts, for a picker that has no second step to choose one. */
+export const CONTENT_LANGUAGES: LanguageOption[] = LEARNING_LANGUAGES.flatMap((option) =>
+  option.code === 'zh' ? SCRIPT_OPTIONS : [option],
+);
+
 /** UI message catalogs (CONTRACTS §1: 9 catalogs). */
 export const APP_LANGUAGES: LanguageOption[] = [
   { code: 'en', nativeName: 'English', localizedNames: { en: 'English', fr: 'Anglais' } },

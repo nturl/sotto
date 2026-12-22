@@ -167,6 +167,22 @@ describe('TutorTurnRunner', () => {
     expect(toolMsg?.content).toContain('"savedWordId":"w1"');
   });
 
+  it('asks for no more tools once the learner interrupts', async () => {
+    const interrupt = new AbortController();
+    const call = (id: string) => ({ id, name: 'mark_section_complete', arguments: '{}' });
+    const { runner, toolRequests } = setup(
+      new ScriptedEngine([{ deltas: ['ok'], toolCalls: [call('c1'), call('c2')] }]),
+      {
+        requestTool: async () => {
+          interrupt.abort();
+          return { ok: true, result: {} };
+        },
+      },
+    );
+    await runner.run('hola', interrupt.signal);
+    expect(toolRequests.map((r) => r.callId)).toEqual(['c1']);
+  });
+
   it('caps tool iterations at the configured max', async () => {
     const alwaysCallsTool = (): { deltas: string[]; toolCalls: EngineToolCall[] } => ({
       deltas: ['ok'],

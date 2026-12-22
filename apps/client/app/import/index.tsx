@@ -13,7 +13,7 @@ import { BackLink } from '../../src/ui/BackLink';
 import { Button } from '../../src/ui/Button';
 import { Card } from '../../src/ui/Card';
 import { ChevronRightGlyph } from '../../src/ui/Glyphs';
-import { LEARNING_LANGUAGES, localizedName } from '../../src/ui/languages';
+import { CONTENT_LANGUAGES, localizedName } from '../../src/ui/languages';
 import { OptionRow } from '../../src/ui/OptionRow';
 import { Shell } from '../../src/ui/Shell';
 import { Text } from '../../src/ui/Text';
@@ -111,7 +111,10 @@ export default function ImportEntryScreen() {
         message:
           error instanceof CloudError && error.status === 402
             ? 'Your hosted import allowance is used up. Check Usage for your plan limits.'
-            : 'Could not start the hosted import. Check your connection and account, then try again.',
+            : error instanceof CloudError && [413, 422, 429].includes(error.status ?? 0)
+              ? // The file or a running import is the problem, and the server says which.
+                error.message
+              : 'Could not start the hosted import. Check your connection and account, then try again.',
       });
       setStep('failure');
     } finally {
@@ -250,7 +253,7 @@ export default function ImportEntryScreen() {
                 </Text>
                 <Text role="reading" size={17}>
                   {localizedName(
-                    LEARNING_LANGUAGES.find((l) => l.code === locale) ?? {
+                    CONTENT_LANGUAGES.find((l) => l.code === locale) ?? {
                       code: locale,
                       nativeName: locale,
                       localizedNames: {},
@@ -315,7 +318,7 @@ export default function ImportEntryScreen() {
                 accessibilityLabel={t('import.preview.detectedLanguage')}
                 style={styles.sheetList}
               >
-                {LEARNING_LANGUAGES.map((option) => (
+                {CONTENT_LANGUAGES.map((option) => (
                   <OptionRow
                     key={option.code}
                     nativeName={option.nativeName}

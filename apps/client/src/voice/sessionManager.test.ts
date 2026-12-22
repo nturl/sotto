@@ -88,6 +88,29 @@ describe('sessionManager.setMode', () => {
     sessionManager.endSession();
   });
 
+  it('stays on its chapter when the tutor moves the progress on', async () => {
+    const sessionManager = await import('./sessionManager');
+    const bookId = 'fr-chat-botte';
+    sessionManager.startSession({
+      bookId,
+      chapterId: 'fr-chat-botte-01',
+      mode: 'read_to_me',
+      learner: { level: 'A1', learningLocale: 'fr-FR', explanationLocale: 'en-US' },
+      passage: PASSAGE,
+      savedWords: [],
+    });
+    testStore.useStore.getState().setProgress({
+      bookId,
+      chapterId: 'fr-chat-botte-02',
+      audioPositionMs: 0,
+      percentComplete: 0.5,
+      updatedAt: '2026-12-21T00:00:00.000Z',
+    });
+    expect(sessionManager.activeChapterFor(bookId)).toBe('fr-chat-botte-01');
+    sessionManager.endSession();
+    expect(sessionManager.activeChapterFor(bookId)).toBeUndefined();
+  });
+
   it('does nothing when there is no active session', async () => {
     const sessionManager = await import('./sessionManager');
 

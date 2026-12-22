@@ -259,11 +259,21 @@ async function askForAll<T, R>(
   batch: T[],
   keyOf: (item: T) => string,
   ask: (items: T[]) => Promise<Record<string, R>>,
+  isWhole: (answer: R) => boolean = () => true,
 ): Promise<Record<string, R>> {
   const answers = await ask(batch);
-  const left = batch.filter((item) => !answers[keyOf(item)]);
+  const missing = (item: T): boolean => {
+    const answer = answers[keyOf(item)];
+    return !answer || !isWhole(answer);
+  };
+  const left = batch.filter(missing);
   if (left.length === 0) return answers;
-  return { ...answers, ...(await ask(left).catch(() => ({}))) };
+  const again = await ask(left).catch((): Record<string, R> => ({}));
+  for (const key of left.map(keyOf)) {
+    const answer = again[key];
+    if (answer && (!answers[key] || isWhole(answer))) answers[key] = answer;
+  }
+  return answers;
 }
 
 // ---- gloss fill ------------------------------------------------------------
@@ -273,8 +283,11 @@ async function fillAllGlosses(
   opts: ImportOptions,
   needsPinyin: boolean,
   contentLanguageName: string,
+  ownCatalog: string,
   report: (done: number, total: number) => void,
 ): Promise<Map<string, Record<string, string>>> {
+  // A word's gloss in the book's own language is the word itself.
+  const wanted = GLOSS_LOCALES.filter((locale) => locale !== ownCatalog);
   const glossary = new Map<string, Record<string, string>>();
   const words = [...missingByWord.keys()];
   const batches = chunk(words, GLOSS_FILL_BATCH_SIZE);
@@ -290,6 +303,7 @@ async function fillAllGlosses(
           words.map((word) => ({ word, contextSentence: missingByWord.get(word) ?? word })),
           { ...opts.llm, needsPinyin, contentLanguageName, privateText: true },
         ),
+      (entry) => wanted.every((locale) => entry.glosses[locale]),
     );
     for (const word of batch) {
       const entry = result[word];
@@ -487,6 +501,7 @@ export async function importBook(
     opts,
     needsPinyin,
     language.localizedNames.en,
+    language.catalog,
     (done, total) => emit({ stage: 'glossing', done, total }),
   );
   elapsed.glossing = Date.now() - started.glossing;

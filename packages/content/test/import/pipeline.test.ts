@@ -163,6 +163,21 @@ describe('importBook', () => {
     let sentences = result.chapters[0]!.blocks.flatMap((b) => b.sentences);
     expect(sentences[0]!.tokens.find((t) => t.text === 'chat')?.glosses?.en).toBe('chat-en');
 
+    // An entry with some languages missing is not an answer either.
+    const llm = fakeLlmFetch();
+    let first = true;
+    global.fetch = (async (input: string, init?: RequestInit) => {
+      const res = await llm(input, init);
+      const reply = (await res.json()) as { choices: { message: { content: string } }[] };
+      const content = JSON.parse(reply.choices[0]!.message.content) as Record<string, unknown>;
+      if (first && 'chat' in content) content.chat = { fr: 'chat' };
+      first = false;
+      return Response.json({ choices: [{ message: { content: JSON.stringify(content) } }] });
+    }) as unknown as typeof fetch;
+    result = await importBook(source, { ...plain, contentLocale: 'fr-FR' });
+    sentences = result.chapters[0]!.blocks.flatMap((b) => b.sentences);
+    expect(sentences[0]!.tokens.find((t) => t.text === 'chat')?.glosses?.en).toBe('chat-en');
+
     global.fetch = forgetfulLlmFetch('0.0.1');
     result = await importBook(source, { ...plain, contentLocale: 'fr-FR' });
     sentences = result.chapters[0]!.blocks.flatMap((b) => b.sentences);

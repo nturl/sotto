@@ -75,7 +75,8 @@ export function useVoiceSession({
   );
 
   const book = books[bookId];
-  const chapterId = progress[bookId]?.chapterId ?? book?.chapters[0]?.id;
+  const chapterId =
+    sessionManager.activeChapterFor(bookId) ?? progress[bookId]?.chapterId ?? book?.chapters[0]?.id;
   const chapterSummary = book?.chapters.find((c) => c.id === chapterId);
   const chapter = chapterId ? chapters[`${bookId}:${chapterId}`] : undefined;
   const locale = bookLocale(bookId) ?? preferences.learningLocale;

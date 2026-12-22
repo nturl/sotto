@@ -72,6 +72,7 @@ describe('parseEpub', () => {
       'META-INF/container.xml': CONTAINER_XML,
       'OEBPS/content.opf': opfXml(['Chapitre%201.xhtml', '%C3%A9t%C3%A9.xhtml', '100%.xhtml']),
       'OEBPS/Chapitre 1.xhtml': '<html><body><p>Un.</p></body></html>',
+      'OEBPS/Chapitre%201.xhtml': '<html><body><p>Not this one.</p></body></html>',
       'OEBPS/été.xhtml': '<html><body><p>Deux.</p></body></html>',
       'OEBPS/100%.xhtml': '<html><body><p>Trois.</p></body></html>',
     });

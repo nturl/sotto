@@ -658,6 +658,35 @@ describe('VoiceSession', () => {
     expect(session.getState()).toBe('listening');
   });
 
+  it('asks for no more tools once the learner interrupts', async () => {
+    const call = (index: number) => ({
+      index,
+      id: `call_${index}`,
+      function: { name: 'mark_section_complete', arguments: '{}' },
+    });
+    let llmCalls = 0;
+    const fetchImpl = makeFetch({
+      llm: () =>
+        new Response(
+          sseStream(
+            llmCalls++ === 0
+              ? [{ choices: [{ delta: { tool_calls: [call(0), call(1)] } }] }]
+              : [textDelta('Bien.')],
+          ),
+          { status: 200 },
+        ),
+      tts: () => new Response(pcmStream(100), { status: 200 }),
+    });
+    const { session, sent } = makeSession(new ScriptedVad(), fetchImpl);
+    const asked = () => sent.filter((m) => m.t === 'tool_call').length;
+    void session.receiveMessage({ t: 'text', text: 'Finish the chapter' });
+    for (let i = 0; i < 50 && asked() === 0; i++) await flushMicrotasks(1);
+    void session.receiveMessage({ t: 'text', text: 'Stop, not yet' });
+    for (let i = 0; i < 50 && llmCalls < 2; i++) await flushMicrotasks(1);
+    await flushMicrotasks(20);
+    expect(asked()).toBe(1);
+  });
+
   it('an interrupted turn does not mark the next one as finished', async () => {
     let resolveSecond!: (response: Response) => void;
     let llmCalls = 0;

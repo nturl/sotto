@@ -264,7 +264,7 @@ export function parseEpub(bytes: Uint8Array): ParsedDocument {
 
   const documents = spineHrefs.map((item) => {
     const contentBytes =
-      files[joinPath(opfPath, item.href)] ?? files[joinPath(opfPath, decodeHref(item.href))];
+      files[joinPath(opfPath, decodeHref(item.href))] ?? files[joinPath(opfPath, item.href)];
     if (!contentBytes) return { paragraphs: [], headings: [] };
     return xhtmlToParagraphs(decode(contentBytes));
   });

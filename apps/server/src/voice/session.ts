@@ -636,6 +636,7 @@ export class VoiceSession {
         ];
         this.setState('thinking');
         for (const tc of toolCalls) {
+          if (abort.signal.aborted) break;
           const { callId, name, result } = await this.relayToolCall(tc, abort.signal);
           messages = [
             ...messages,

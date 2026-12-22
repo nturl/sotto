@@ -15,7 +15,7 @@ import {
   type NativeScrollEvent,
   type ViewStyle,
 } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { getLanguage, type Block, type Chapter, type Sentence, type Token } from '@sotto/core';
 import { radius, shadow, space, type schemes } from '@sotto/core/theme';
 import { useTheme } from '../../src/ui/theme';
@@ -271,6 +271,15 @@ export default function ReaderScreen() {
     if (book && (!chapterId || !book.chapters?.some((c) => c.id === chapterId)))
       setChapterId(book.chapters[0]?.id);
   }, [book, chapterId]);
+
+  // The tutor opens on top of this screen and can finish the chapter. Coming
+  // back to the old one would save it over the tutor's progress.
+  useFocusEffect(
+    useCallback(() => {
+      const saved = useSottoStore.getState().progress[bookId ?? '']?.chapterId;
+      if (saved) setChapterId(saved);
+    }, [bookId]),
+  );
 
   const chapterSummary = book?.chapters.find((c) => c.id === chapterId);
   const chapterIndex = book?.chapters.findIndex((c) => c.id === chapterId) ?? -1;

@@ -275,10 +275,10 @@ async function phase2() {
   record('Magic link readable from the staging log', !!link, link ?? 'not found');
   if (!link) throw new Error('cannot continue without a magic link');
 
-  const verifyRes = await fetch(link, { redirect: 'manual' });
+  const verifyRes = await fetch(link, { method: 'POST', redirect: 'manual' });
   const cookie = parseSetCookie(verifyRes.headers.get('set-cookie'));
   record(
-    'GET .../auth/magic-link/verify sets a session cookie and redirects to APP_BASE_URL/account',
+    'POST .../auth/magic-link/verify sets a session cookie and redirects to APP_BASE_URL/account',
     verifyRes.status === 302 && !!cookie,
     `status=${verifyRes.status} location=${verifyRes.headers.get('location')} cookie=${cookie ?? 'none'}`,
   );

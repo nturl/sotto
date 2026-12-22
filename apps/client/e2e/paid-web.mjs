@@ -260,7 +260,7 @@ async function tutorTurnAndCap() {
   record('POST /auth/magic-link (re-send for a fresh cookie) -> 200', meRes.status === 200);
   const link = await waitForMagicLink(EMAIL);
   if (!link) throw new Error('no magic link for phase 2');
-  const verifyRes = await fetch(link, { redirect: 'manual' });
+  const verifyRes = await fetch(link, { method: 'POST', redirect: 'manual' });
   const cookie = (verifyRes.headers.get('set-cookie') ?? '').split(';')[0];
   record('magic-link verify sets a session cookie', !!cookie, cookie || 'none');
 

@@ -16,6 +16,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getLanguage, type Block, type Chapter, type Sentence, type Token } from '@sotto/core';
 import { radius, shadow, space, type schemes } from '@sotto/core/theme';
 import { useTheme } from '../../src/ui/theme';
@@ -188,6 +189,7 @@ export function resolveWordPlayback(
 }
 
 export default function ReaderScreen() {
+  const insets = useSafeAreaInsets();
   const t = useT();
   const router = useRouter();
   const { colors } = useTheme();
@@ -1146,7 +1148,7 @@ export default function ReaderScreen() {
           <View
             style={[
               styles.header,
-              { paddingHorizontal: space.gutter.phone },
+              { paddingHorizontal: space.gutter.phone, paddingTop: space.xl + insets.top },
               isDesktop && styles.passageCapped,
             ]}
           >
@@ -1372,12 +1374,13 @@ function CompletionView({
   onClose: () => void;
   recommended: ReturnType<typeof useLibrary>['recommended'];
 }) {
+  const insets = useSafeAreaInsets();
   const t = useT();
   const router = useRouter();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
-    <View style={[styles.root, styles.completionRoot]}>
+    <View style={[styles.root, styles.completionRoot, { paddingTop: space.xl + insets.top }]}>
       <View style={styles.completionHeader}>
         <View />
         <IconButton

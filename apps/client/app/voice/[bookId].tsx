@@ -250,9 +250,11 @@ const choiceStyles = StyleSheet.create({
 export default function VoiceScreen() {
   return (
     // iOS lays its keyboard over the text field; browsers and Android resize.
+    // Moving the screen up, not shrinking it, keeps the last message in view.
     <KeyboardAvoidingView
       style={{ flex: 1 }}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      contentContainerStyle={{ flex: 1 }}
+      behavior={Platform.OS === 'ios' ? 'position' : undefined}
     >
       <VoiceScreenContent />
     </KeyboardAvoidingView>

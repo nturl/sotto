@@ -595,11 +595,10 @@ export function endSession(): void {
   useSottoStore.getState().clearSessionEphemeral();
 }
 
-if (typeof window !== 'undefined') {
-  if (typeof document !== 'undefined') {
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') suspendForBackground();
-    });
-  }
+// Browsers only. React Native defines `window` too, without its events.
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') suspendForBackground();
+  });
   window.addEventListener('pagehide', endSession);
 }

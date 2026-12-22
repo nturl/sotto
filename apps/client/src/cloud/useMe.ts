@@ -58,7 +58,7 @@ export function useMe(): MeState & { refresh: () => void } {
   }, [cloud, nonce]);
 
   useEffect(() => {
-    if (!cloud.enabled || typeof window === 'undefined') return;
+    if (!cloud.enabled || typeof document === 'undefined') return;
     const refresh = () => setNonce((n) => n + 1);
     const visible = () => {
       if (!document.hidden) refresh();

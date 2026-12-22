@@ -115,7 +115,7 @@ export function ControlCluster({
   const release = useRef(onPushToTalk);
   release.current = onPushToTalk;
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (typeof document === 'undefined') return;
     const stop = () => release.current(false);
     const hidden = () => {
       if (document.hidden) stop();

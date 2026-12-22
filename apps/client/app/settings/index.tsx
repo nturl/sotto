@@ -30,7 +30,7 @@ import { Group } from '../../src/ui/GroupList';
 import { TrashGlyph } from '../../src/ui/Glyphs';
 import { languageNameFor } from '../../src/ui/languages';
 import { Sheet } from '../../src/ui/Sheet';
-import { Shell } from '../../src/ui/Shell';
+import { FORM_MEASURE, Shell } from '../../src/ui/Shell';
 import { Text } from '../../src/ui/Text';
 import { Toast } from '../../src/ui/Toast';
 import { useTheme } from '../../src/ui/theme';
@@ -151,9 +151,7 @@ export default function SettingsScreen() {
     <Shell>
       <BackLink />
 
-      <Text role="caption" color="ink2">
-        {t('settings.intro')}
-      </Text>
+      <Text role="display">{t('tabs.settings')}</Text>
       <View style={styles.groups}>
         {cloud.enabled ? (
           <Group
@@ -314,6 +312,9 @@ export default function SettingsScreen() {
             { label: t('settings.licenses'), onPress: go('/settings/licenses') },
           ]}
         />
+        <Text role="caption" color="ink2">
+          {t('settings.intro')}
+        </Text>
       </View>
 
       {confirmReset ? (
@@ -387,8 +388,12 @@ export default function SettingsScreen() {
 function createStyles(colors: ReturnType<typeof useTheme>['colors']) {
   return StyleSheet.create({
     groups: {
-      marginTop: space.lg,
-      gap: space.gutter.phone,
+      marginTop: space.xl,
+      gap: space.xl,
+      // Wider than this and a row's value sits too far from its label to
+      // read as one line.
+      width: '100%',
+      maxWidth: FORM_MEASURE,
     },
     modalBackdrop: {
       ...StyleSheet.absoluteFill,

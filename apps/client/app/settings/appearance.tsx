@@ -15,7 +15,7 @@ import { setPreference, usePreferences } from '../../src/ui/data';
 import { Text } from '../../src/ui/Text';
 import { useTheme } from '../../src/ui/theme';
 import { webCursor } from '../../src/ui/tokens';
-import { Shell } from '../../src/ui/Shell';
+import { FORM_MEASURE, Shell } from '../../src/ui/Shell';
 
 const SCHEMES: NonNullable<UserPreferences['colorScheme']>[] = ['system', 'light', 'dark'];
 
@@ -26,7 +26,7 @@ export default function AppearanceScreen() {
   const selected = preferences.colorScheme ?? 'system';
 
   return (
-    <Shell>
+    <Shell measure={FORM_MEASURE}>
       <BackLink />
       <Text role="display" style={styles.title}>
         {t('settings.scheme.title')}

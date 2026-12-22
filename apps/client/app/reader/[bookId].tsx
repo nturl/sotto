@@ -592,7 +592,7 @@ export default function ReaderScreen() {
         <BackLink
           onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/library'))}
         />
-        <Text role="caption" color="ink3" style={styles.notFound}>
+        <Text role="caption" color="ink2" style={styles.notFound}>
           {t('book.notFound')}
         </Text>
         <View style={styles.notFoundActions}>
@@ -776,7 +776,7 @@ export default function ReaderScreen() {
   const translationPanel = (
     <View style={styles.panelInner}>
       {!selectedToken ? (
-        <Text role="caption" color="ink3" style={styles.emptyState}>
+        <Text role="caption" color="ink2" style={styles.emptyState}>
           {t('reader.emptyState')}
         </Text>
       ) : (
@@ -804,7 +804,7 @@ export default function ReaderScreen() {
                 {panelGloss}
               </Text>
               {panelGlossFallback ? (
-                <Text role="caption" color="ink3">
+                <Text role="caption" color="ink2">
                   {t('reader.translatedToEnglish')}
                 </Text>
               ) : null}
@@ -1230,9 +1230,9 @@ export default function ReaderScreen() {
           </ScrollView>
 
           {isDesktop && !selectedToken ? (
-            <View style={{ padding: space.md, alignItems: 'center' }}>
+            <View style={{ padding: space.md, gap: space.sm, alignItems: 'center' }}>
               <Text role="caption" color="ink2">
-                Select a word to translate it.
+                {t('reader.emptyStateDesktop')}
               </Text>
               {talkRow}
             </View>
@@ -1563,7 +1563,7 @@ function createStyles(colors: ThemeColors) {
       marginTop: space.sm,
     },
     emptyState: {
-      padding: space.lg,
+      paddingBottom: space.md,
       textAlign: 'center',
     },
     flexShrink: {

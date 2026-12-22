@@ -320,7 +320,7 @@ export function Sheet({
                 }
                 if (!bodyHeightControlledRef.current) dismiss(Infinity, false);
               }}
-              style={styles.handleTarget}
+              style={compact ? styles.handleHidden : styles.handleTarget}
             >
               <View style={styles.handle} />
             </Pressable>
@@ -378,6 +378,12 @@ function createStyles(colors: ReturnType<typeof useTheme>['colors']) {
       justifyContent: 'center',
       minHeight: 44,
       marginBottom: space.xs,
+    },
+    // Compact has nothing to drag down, so the handle gives its 48px back to
+    // the page. The node stays mounted for the gesture that is still on it.
+    handleHidden: {
+      height: 0,
+      overflow: 'hidden',
     },
     handle: {
       width: 36,

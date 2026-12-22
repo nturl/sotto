@@ -34,7 +34,7 @@ import { useT } from '../../src/i18n/useT';
 import { useLibrary } from '../../src/ui/data';
 import { BackLink } from '../../src/ui/BackLink';
 import { Button } from '../../src/ui/Button';
-import { Shell } from '../../src/ui/Shell';
+import { FORM_MEASURE, Shell } from '../../src/ui/Shell';
 import { Text } from '../../src/ui/Text';
 import { Toast } from '../../src/ui/Toast';
 import { useTheme } from '../../src/ui/theme';
@@ -120,7 +120,7 @@ export default function OpenAIKeyScreen() {
   const showForm = editing || !stored;
 
   return (
-    <Shell>
+    <Shell measure={FORM_MEASURE}>
       <BackLink />
       <Text role="display" style={styles.title}>
         {t('byok.title')}
@@ -159,7 +159,7 @@ export default function OpenAIKeyScreen() {
               autoCorrect={false}
               spellCheck={false}
               placeholder={t('byok.placeholder')}
-              placeholderTextColor={colors.ink3}
+              placeholderTextColor={colors.ink2}
               accessibilityLabel={t('byok.title')}
               testID="byok-input"
               style={styles.input}

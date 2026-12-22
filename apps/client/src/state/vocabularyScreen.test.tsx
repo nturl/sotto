@@ -113,7 +113,7 @@ vi.mock('react-native', () => ({
 vi.mock('expo-router', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@sotto/core/theme', () => ({
   radius: { md: 10 },
-  space: { sm: 8, md: 12, lg: 16, xl: 20, xxxl: 40 },
+  space: { sm: 8, md: 12, lg: 16, xl: 20, xxxl: 40, tapTarget: 44, gutter: { phone: 20 } },
 }));
 vi.mock('../i18n/useT', () => ({
   useT: () => (key: string, values?: { count?: number }) =>
@@ -121,13 +121,15 @@ vi.mock('../i18n/useT', () => ({
 }));
 vi.mock('../ui/Button', () => ({ Button: 'Button' }));
 vi.mock('../ui/Cover', () => ({ Cover: 'Cover' }));
+vi.mock('../ui/EmptyState', () => ({ EmptyState: 'EmptyState' }));
 vi.mock('../ui/Glyphs', () => ({
   ChevronRightGlyph: 'ChevronRightGlyph',
   SpeakerGlyph: 'SpeakerGlyph',
   TrashGlyph: 'TrashGlyph',
 }));
 vi.mock('../ui/IconButton', () => ({ IconButton: 'IconButton' }));
-vi.mock('../ui/MarkerStroke', () => ({ MarkerStroke: 'MarkerStroke' }));
+vi.mock('../ui/SectionEyebrow', () => ({ SectionEyebrow: 'SectionEyebrow' }));
+vi.mock('../ui/WordInContext', () => ({ WordInContext: 'WordInContext' }));
 vi.mock('../ui/Sheet', () => ({ Sheet: 'Sheet' }));
 vi.mock('../ui/Shell', () => ({
   Shell: 'Shell',
@@ -146,7 +148,7 @@ vi.mock('../ui/theme', () => ({
     },
   }),
 }));
-vi.mock('../ui/tokens', () => ({ webCursor: {} }));
+vi.mock('../ui/tokens', () => ({ webCursor: {}, markerBand: () => ({}) }));
 vi.mock('../platform/audio', () => ({ playAudioSlice: vi.fn() }));
 vi.mock('../ui/data', () => ({
   bookAssetUrl: () => 'audio.mp3',
@@ -262,7 +264,7 @@ describe('VocabularyScreen locale filtering', () => {
   it('removes the last word without leaving an empty interactive group or review action', () => {
     let tree = render();
     const deleteButton = findAll(tree, 'IconButton').find(
-      (control) => control.props.accessibilityLabel === 'delete',
+      (control) => control.props.accessibilityLabel === 'vocabulary.a11y.delete',
     );
     if (!deleteButton) throw new Error('Vocabulary delete button was not rendered.');
     (deleteButton.props.onPress as () => void)();
@@ -271,6 +273,7 @@ describe('VocabularyScreen locale filtering', () => {
     expect(view.state.removeWord).toHaveBeenCalledWith({ savedWordId: 'word-fr' });
     expect(sheet(tree).props.visible).toBe(false);
     expect(findAll(tree, 'Button')).toEqual([]);
+    expect(findAll(tree, 'EmptyState')).toHaveLength(1);
     expect(findAll(tree, 'Pressable').some((control) => isBookCard(control, 'The Stars'))).toBe(
       false,
     );
@@ -288,6 +291,28 @@ describe('VocabularyScreen locale filtering', () => {
     );
     expect(findAll(tree, 'Pressable').some((control) => isBookCard(control, 'The Stars'))).toBe(
       false,
+    );
+    expect(findAll(tree, 'Button')[0]?.props.title).toBe('vocabulary.startReview=1');
+  });
+
+  it('lists words that are due apart from words that are not', () => {
+    const later = {
+      ...view.frenchWord,
+      id: 'word-later',
+      sourceWord: 'chêne',
+      review: { ...view.review, dueAt: new Date(Date.now() + 3 * 86_400_000).toISOString() },
+    };
+    view.state.savedWords = [
+      { ...view.frenchWord, review: { ...view.review, dueAt: '2020-01-01T00:00:00.000Z' } },
+      later,
+    ];
+    const tree = render();
+    expect(findAll(tree, 'SectionEyebrow').map((s) => s.props.children)).toEqual([
+      'vocabulary.section.due',
+      'vocabulary.section.later',
+    ]);
+    expect(findAll(tree, 'Text').map((text) => text.props.children)).toContain(
+      'vocabulary.dueIn=3',
     );
     expect(findAll(tree, 'Button')[0]?.props.title).toBe('vocabulary.startReview=1');
   });

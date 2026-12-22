@@ -8,7 +8,7 @@ import { BackLink } from '../../src/ui/BackLink';
 import { Card } from '../../src/ui/Card';
 import { useLibrary, type LibraryBook } from '../../src/ui/data';
 import { SectionEyebrow } from '../../src/ui/SectionEyebrow';
-import { Shell } from '../../src/ui/Shell';
+import { FORM_MEASURE, Shell } from '../../src/ui/Shell';
 import { Text } from '../../src/ui/Text';
 import { useTheme } from '../../src/ui/theme';
 import { webCursor } from '../../src/ui/tokens';
@@ -148,7 +148,7 @@ export default function LicensesScreen() {
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   return (
-    <Shell>
+    <Shell measure={FORM_MEASURE}>
       <BackLink />
       <Text role="display" style={styles.title}>
         {t('settings.licenses')}

@@ -2,24 +2,25 @@
  * Vocabulary — DESIGN.md "Vocabulary". CONTRACTS §6 route: /(tabs)/vocabulary.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import type { SavedWord } from '@sotto/core';
 import { radius, space } from '@sotto/core/theme';
 import { useT } from '../../src/i18n/useT';
 import { Button } from '../../src/ui/Button';
 import { Cover } from '../../src/ui/Cover';
+import { EmptyState } from '../../src/ui/EmptyState';
 import { useLibrary, usePreferences } from '../../src/ui/data';
 import { ChevronRightGlyph, SpeakerGlyph, TrashGlyph } from '../../src/ui/Glyphs';
 import { IconButton } from '../../src/ui/IconButton';
-import { MarkerStroke } from '../../src/ui/MarkerStroke';
 import { Sheet } from '../../src/ui/Sheet';
 import { Shell, useLayoutMetrics } from '../../src/ui/Shell';
 import { Text } from '../../src/ui/Text';
 import { useTheme } from '../../src/ui/theme';
-import { webCursor } from '../../src/ui/tokens';
-import { playAudioSlice } from '../../src/platform/audio';
-import { bookAssetUrl } from '../../src/ui/data';
+import { SectionEyebrow } from '../../src/ui/SectionEyebrow';
+import { markerBand, webCursor } from '../../src/ui/tokens';
+import { useSavedWordAudio } from '../../src/ui/useSavedWordAudio';
+import { WordInContext } from '../../src/ui/WordInContext';
 import {
   selectBooksWithVocabulary,
   selectDueWords,
@@ -28,99 +29,66 @@ import {
 } from '../../src/state/selectors';
 import { useSottoStore } from '../../src/state/store';
 
-function WordCard({
+/** Whole days until a word comes round again, never less than one: a word
+ * due in six hours is not due now, and "in 0 days" would say it was. */
+function daysUntil(dueAt: string, now: Date): number {
+  return Math.max(1, Math.ceil((new Date(dueAt).getTime() - now.getTime()) / 86_400_000));
+}
+
+/**
+ * One glossary entry: the word on its marker, its translation, and the
+ * sentence it came from. Entries are separated by hairlines rather than
+ * boxed, and carry no accent, so the review button is the one thing on the
+ * screen that asks to be pressed.
+ */
+function WordEntry({
   word,
   hasAudio,
+  dueLabel,
   onPlay,
   onDelete,
 }: {
   word: SavedWord;
   hasAudio: boolean;
+  dueLabel?: string;
   onPlay: () => void;
   onDelete: () => void;
 }) {
+  const t = useT();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
-    <View style={styles.wordCard}>
-      {hasAudio ? (
-        <IconButton
-          variant="ring"
-          size={40}
-          icon={<SpeakerGlyph size={16} color={colors.accent} />}
-          accessibilityLabel={word.sourceWord}
-          onPress={onPlay}
-        />
-      ) : (
-        <View style={{ width: 40, height: 40 }} />
-      )}
-      <View style={styles.wordText}>
-        <View style={styles.wordWrap}>
-          <Text role="heading" size={20}>
+    <View style={styles.entry}>
+      <View style={styles.entryText}>
+        <Text role="heading" size={21} style={styles.entryWord}>
+          <Text role="heading" size={21} style={markerBand(colors.mark)}>
             {word.sourceWord}
           </Text>
-          <MarkerStroke active height={6} />
-        </View>
-        <Text role="ui" size={14} color="ink2">
+        </Text>
+        <Text role="ui" size={15}>
           {word.translation}
         </Text>
+        <WordInContext word={word} size={15} preview />
+        {dueLabel ? (
+          <Text role="mono" style={styles.dueLabel}>
+            {dueLabel}
+          </Text>
+        ) : null}
       </View>
-      <IconButton
-        icon={<TrashGlyph size={18} color={colors.ink3} />}
-        accessibilityLabel="delete"
-        onPress={onDelete}
-      />
-    </View>
-  );
-}
-
-/**
- * DESKTOP.md §7: word cards in a grid, same column counts as Home/Library
- * (3 at 900-1199, 4 at >= 1200); card width flexes to the column (unlike
- * BookTile's fixed cover sizes) so the column width is measured rather than
- * a fixed token.
- */
-/** DESKTOP.md §3's column tiers, kept for the *word* grid only. Run 8
- * retired the book grid (`useBookGridTier`) with the shelf, but saved words
- * are not books and still read better in columns on a wide screen. */
-function useWordGridTier(): { columns: number; columnGap: number; rowGap: number } | null {
-  const { isDesktop, isWideDesktop } = useLayoutMetrics();
-  if (!isDesktop) return null;
-  return isWideDesktop
-    ? { columns: 4, columnGap: 24, rowGap: 32 }
-    : { columns: 3, columnGap: 20, rowGap: 32 };
-}
-
-function WordGrid({
-  words,
-  renderWord,
-}: {
-  words: SavedWord[];
-  renderWord: (word: SavedWord) => React.ReactNode;
-}) {
-  const grid = useWordGridTier();
-  const [width, setWidth] = useState(0);
-  const onLayout = (e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width);
-
-  if (!grid) {
-    return <View style={staticStyles.list}>{words.map((word) => renderWord(word))}</View>;
-  }
-
-  const itemWidth =
-    width > 0 ? (width - grid.columnGap * (grid.columns - 1)) / grid.columns : undefined;
-
-  return (
-    <View
-      onLayout={onLayout}
-      style={[staticStyles.grid, { columnGap: grid.columnGap, rowGap: grid.rowGap }]}
-    >
-      {itemWidth
-        ? words.map((word) => (
-            <View key={word.id} style={{ width: itemWidth }}>
-              {renderWord(word)}
-            </View>
-          ))
-        : null}
+      <View style={styles.entryActions}>
+        {hasAudio ? (
+          <IconButton
+            icon={<SpeakerGlyph size={18} color={colors.ink} />}
+            accessibilityLabel={t('vocabulary.a11y.play', { word: word.sourceWord })}
+            onPress={onPlay}
+          />
+        ) : null}
+        <IconButton
+          icon={<TrashGlyph size={18} color={colors.ink2} />}
+          accessibilityLabel={t('vocabulary.a11y.delete', { word: word.sourceWord })}
+          onPress={onDelete}
+        />
+      </View>
     </View>
   );
 }
@@ -141,12 +109,9 @@ export default function VocabularyScreen() {
   );
   const removeWord = useSottoStore((s) => s.removeWord);
   const saveWord = useSottoStore((s) => s.saveWord);
-  const books = useSottoStore((s) => s.books);
   const loadBook = useSottoStore((s) => s.loadBook);
-  const bookLocale = useSottoStore((s) => s.bookLocale);
-  const loadChapter = useSottoStore((s) => s.loadChapter);
-  const chapters = useSottoStore((s) => s.chapters);
-  const { isDesktop } = useLayoutMetrics();
+  const audio = useSavedWordAudio();
+  const { isDesktop, isWideDesktop } = useLayoutMetrics();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
@@ -173,36 +138,11 @@ export default function VocabularyScreen() {
   }, [pendingUndo]);
 
   const words = activeBookId ? selectVocabularyForBook(savedWords, activeBookId) : [];
-  const dueWords = selectDueWords(words);
+  const now = new Date();
+  const dueWords = selectDueWords(words, now);
+  const laterWords = words.filter((word) => !dueWords.includes(word));
   const reviewCount = dueWords.length > 0 ? dueWords.length : words.length;
   const selectedBook = activeBookId ? library.byId(activeBookId) : undefined;
-  const book = activeBookId ? books[activeBookId] : undefined;
-
-  const playWord = (word: SavedWord) => {
-    const locale = bookLocale(word.bookId);
-    const chapterSummary = book?.chapters.find((c) => c.id === word.chapterId);
-    if (!locale || !chapterSummary?.audio) return;
-    const key = `${word.bookId}:${word.chapterId}`;
-    const chapter = chapters[key];
-    const uri = bookAssetUrl(word.bookId, chapterSummary.audio, locale);
-    const play = (startMs?: number, endMs?: number) => {
-      if (startMs === undefined) return;
-      playAudioSlice(uri, startMs, endMs ?? startMs + 700);
-    };
-    if (chapter) {
-      const token = chapter.blocks
-        .flatMap((b) => b.sentences.flatMap((s) => s.tokens))
-        .find((tk) => tk.id === word.tokenId);
-      play(token?.startMs, token?.endMs);
-    } else {
-      void loadChapter(word.bookId, word.chapterId, chapterSummary.file).then((c) => {
-        const token = c?.blocks
-          .flatMap((b) => b.sentences.flatMap((s) => s.tokens))
-          .find((tk) => tk.id === word.tokenId);
-        play(token?.startMs, token?.endMs);
-      });
-    }
-  };
 
   const deleteWord = (word: SavedWord) => {
     removeWord({ savedWordId: word.id });
@@ -216,63 +156,100 @@ export default function VocabularyScreen() {
     }
   };
 
-  return (
-    <Shell contentBottomPadding={100}>
-      <Text role="display" style={styles.title}>
-        {t('tabs.vocabulary')}
-      </Text>
-
-      {selectedBook ? (
-        <Pressable onPress={() => setPickerOpen(true)} style={[styles.bookCard, webCursor]}>
-          <Cover
-            book={selectedBook}
-            width={40}
-            height={60}
-            accessibilityLabel={selectedBook.title}
-          />
-          <View style={styles.bookCardText}>
-            <Text role="ui" size={15}>
-              {selectedBook.title}
-            </Text>
-            <Text role="caption" color="ink2">
-              {t('vocabulary.wordCount', { count: words.length })}
-            </Text>
-          </View>
-          <ChevronRightGlyph size={14} color={colors.ink2} />
-        </Pressable>
-      ) : (
-        <Text role="caption" color="ink3" style={styles.empty}>
-          {t('vocabulary.empty')}
-        </Text>
-      )}
-
-      <WordGrid
-        words={words}
-        renderWord={(word) => (
-          <WordCard
-            key={word.id}
+  const renderWords = (list: SavedWord[]) => (
+    <View style={isWideDesktop ? styles.columns : undefined}>
+      {list.map((word) => (
+        <View key={word.id} style={isWideDesktop ? styles.column : undefined}>
+          <WordEntry
             word={word}
-            hasAudio={
-              !word.tokenId.startsWith('tutor:') &&
-              !!book?.chapters.find((c) => c.id === word.chapterId)?.audio
+            hasAudio={audio.hasAudio(word)}
+            dueLabel={
+              dueWords.includes(word)
+                ? undefined
+                : t('vocabulary.dueIn', { count: daysUntil(word.review.dueAt, now) })
             }
-            onPlay={() => playWord(word)}
+            onPlay={() => audio.play(word)}
             onDelete={() => deleteWord(word)}
           />
-        )}
-      />
+        </View>
+      ))}
+    </View>
+  );
 
-      {activeBookId && words.length > 0 ? (
-        <View style={[styles.ctaWrap, isDesktop && styles.ctaWrapDesktop]}>
-          {dueWords.length === 0 ? (
-            <Text role="caption" color="ink3" style={styles.ctaCaption}>
-              {t('vocabulary.noneDue')}
-            </Text>
-          ) : null}
-          <Button
-            title={t('vocabulary.startReview', { count: reviewCount })}
-            onPress={() => router.push(`/review?bookId=${activeBookId}`)}
-          />
+  return (
+    <Shell contentBottomPadding={100}>
+      <View style={styles.header}>
+        <Text role="display">{t('tabs.vocabulary')}</Text>
+      </View>
+
+      {selectedBook ? (
+        <View style={[styles.panel, isDesktop && styles.panelDesktop]}>
+          <Pressable
+            onPress={() => setPickerOpen(true)}
+            accessibilityRole="button"
+            style={[styles.book, isDesktop && styles.bookDesktop, webCursor]}
+          >
+            <Cover
+              book={selectedBook}
+              width={48}
+              height={72}
+              accessibilityLabel={selectedBook.title}
+            />
+            <View style={styles.bookText}>
+              <Text role="heading" size={20} numberOfLines={2} style={styles.bookTitle}>
+                {selectedBook.title}
+              </Text>
+              <Text role="caption" color="ink2">
+                {t('vocabulary.wordCount', { count: words.length })}
+                {dueWords.length > 0
+                  ? ` · ${t('vocabulary.dueCount', { count: dueWords.length })}`
+                  : ''}
+              </Text>
+            </View>
+            <ChevronRightGlyph size={14} color={colors.ink2} />
+          </Pressable>
+          <View style={[styles.actions, isDesktop && styles.actionsDesktop]}>
+            {dueWords.length === 0 ? (
+              <Text role="caption" color="ink2">
+                {t('vocabulary.noneDue')}
+              </Text>
+            ) : null}
+            <Button
+              title={t('vocabulary.startReview', { count: reviewCount })}
+              onPress={() => router.push(`/review?bookId=${activeBookId}`)}
+            />
+            <Button
+              variant="secondary"
+              title={t('review.discussOutLoud')}
+              onPress={() => router.push(`/voice/${activeBookId}?mode=discuss&review=1`)}
+            />
+          </View>
+        </View>
+      ) : (
+        <EmptyState
+          title={t('vocabulary.emptyTitle')}
+          body={t('vocabulary.empty')}
+          action={
+            library.currentBookId
+              ? {
+                  title: t('home.rail.continue'),
+                  onPress: () => router.push(`/reader/${library.currentBookId}`),
+                }
+              : { title: t('notFound.toLibrary'), onPress: () => router.push('/library') }
+          }
+        />
+      )}
+
+      {dueWords.length > 0 ? (
+        <View style={styles.section}>
+          <SectionEyebrow>{t('vocabulary.section.due')}</SectionEyebrow>
+          {renderWords(dueWords)}
+        </View>
+      ) : null}
+      {laterWords.length > 0 ? (
+        <View style={styles.section}>
+          <SectionEyebrow>{t('vocabulary.section.later')}</SectionEyebrow>
+          {renderWords(laterWords)}
         </View>
       ) : null}
 
@@ -310,7 +287,7 @@ export default function VocabularyScreen() {
           <Text role="ui" color="surface">
             {t('vocabulary.deleted')}
           </Text>
-          <Pressable onPress={undoDelete} style={webCursor}>
+          <Pressable accessibilityRole="button" onPress={undoDelete} style={webCursor}>
             <Text role="uiButton" color="surface">
               {t('common.undo')}
             </Text>
@@ -321,70 +298,90 @@ export default function VocabularyScreen() {
   );
 }
 
-// No color tokens — safe to share across schemes without re-invoking.
-const staticStyles = StyleSheet.create({
-  list: {
-    gap: space.sm,
-  },
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-  },
-});
-
 function createStyles(colors: ReturnType<typeof useTheme>['colors']) {
   return StyleSheet.create({
-    title: {
-      marginBottom: space.lg,
+    // Same height as the title rows on Home and Library, whose icon buttons
+    // set it, so the title does not jump when switching tabs.
+    header: {
+      minHeight: space.tapTarget,
+      justifyContent: 'center',
+      marginBottom: space.gutter.phone,
     },
-    bookCard: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: space.md,
+    panel: {
       backgroundColor: colors.surface,
       borderRadius: radius.md,
       borderWidth: 1,
       borderColor: colors.hairline,
-      padding: space.md,
-      marginBottom: space.xl,
+      padding: space.lg,
+      gap: space.lg,
     },
-    bookCardText: {
-      flex: 1,
-      gap: 2,
-    },
-    empty: {
-      marginTop: space.xxxl,
-      textAlign: 'center',
-    },
-    wordCard: {
+    panelDesktop: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: space.md,
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.hairline,
-      borderRadius: radius.md,
-      padding: space.md,
+      gap: space.xl,
     },
-    wordText: {
+    book: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.lg,
+    },
+    bookDesktop: {
       flex: 1,
-      gap: 4,
     },
-    wordWrap: {
-      alignSelf: 'flex-start',
-      position: 'relative',
+    bookText: {
+      flex: 1,
+      gap: space.xs,
     },
-    ctaWrap: {
-      marginTop: space.xl,
+    bookTitle: {
+      lineHeight: 25,
+    },
+    actions: {
+      gap: space.md,
+    },
+    actionsDesktop: {
+      width: 260,
+    },
+    section: {
+      marginTop: space.xxl,
+      gap: space.xs,
+    },
+    columns: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      columnGap: space.xxxl,
+    },
+    // Two columns: half the row less half the gap.
+    column: {
+      flexBasis: '45%',
+      flexGrow: 1,
+      maxWidth: 496,
+    },
+    entry: {
+      flexGrow: 1,
+      flexDirection: 'row',
+      alignItems: 'flex-start',
       gap: space.sm,
+      paddingVertical: space.lg,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.hairline,
     },
-    // DESKTOP.md §7: the CTA hugs the text-column measure it follows (max
-    // 400), not the full grid width.
-    ctaWrapDesktop: {
-      maxWidth: 400,
+    entryText: {
+      flex: 1,
+      minWidth: 0,
+      gap: space.xs,
     },
-    ctaCaption: {
-      textAlign: 'center',
+    entryWord: {
+      lineHeight: 28,
+    },
+    dueLabel: {
+      marginTop: space.xs,
+      lineHeight: 14,
+      textTransform: 'uppercase',
+    },
+    entryActions: {
+      flexDirection: 'row',
+      marginTop: -8,
+      marginRight: -10,
     },
     pickerList: {
       gap: space.sm,

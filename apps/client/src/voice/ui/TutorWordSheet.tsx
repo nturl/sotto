@@ -109,7 +109,7 @@ export function TutorWordSheet({
           editable={!saved}
           accessibilityLabel={t('voice.vocabulary.meaning')}
           placeholder={t('voice.vocabulary.meaningHint')}
-          placeholderTextColor={colors.ink3}
+          placeholderTextColor={colors.ink2}
           style={styles.input}
           onSubmitEditing={save}
           returnKeyType="done"

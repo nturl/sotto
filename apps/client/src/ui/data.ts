@@ -21,6 +21,7 @@ import type {
 } from '@sotto/core';
 import type { BookLevel } from './dev/fixtures';
 import { assetUrl } from '../state/contentApi';
+import { shortAuthorName } from './coverPaper';
 import {
   filterByCategory,
   filterByLevel,
@@ -97,13 +98,6 @@ export type Library = {
    * again after a failure) — wired to the error banner's Retry button. */
   retryPacks: () => void;
 };
-
-function shortAuthorName(author: string): string {
-  const parts = author.trim().split(/\s+/);
-  if (parts.length < 2) return author;
-  const last = parts[parts.length - 1]!;
-  return `${parts[0]!.charAt(0)}. ${last}`;
-}
 
 function dayOfYear(date: Date): number {
   const start = new Date(date.getFullYear(), 0, 0);
@@ -230,13 +224,7 @@ export function useLibrary(): Library {
 
     const seededBooks = summaries.map(toView);
     const continueReading = selectContinueBooks(summaries, progress, completedBooks).map(toView);
-    const recommended = selectRecommendedBooks(summaries, progress, preferences.level).map(toView);
     const continueIds = new Set(continueReading.map((b) => b.id));
-    const recommendedIds = new Set(recommended.map((b) => b.id));
-    const newReleases = seededBooks.filter(
-      (b) => !continueIds.has(b.id) && !recommendedIds.has(b.id),
-    );
-
     // R3-I: private books scoped to the current learning locale, most
     // recently added first — `privateBooks` is stored append-order, so
     // reversing gives newest-first without needing a savedAt field.
@@ -268,6 +256,17 @@ export function useLibrary(): Library {
         isNew: false,
         synopsis: '',
       } satisfies LibraryBook);
+
+    // Today's story sits directly above this rail, so it is left out of it.
+    const recommended = selectRecommendedBooks(
+      summaries.filter((b) => b.bookId !== daily.id),
+      progress,
+      preferences.level,
+    ).map(toView);
+    const recommendedIds = new Set(recommended.map((b) => b.id));
+    const newReleases = seededBooks.filter(
+      (b) => !continueIds.has(b.id) && !recommendedIds.has(b.id),
+    );
 
     const privateSummariesForLocale = privateBooks.filter(
       (b) => b.contentLocale === preferences.learningLocale,

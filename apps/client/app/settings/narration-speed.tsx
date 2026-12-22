@@ -7,7 +7,7 @@ import { setPreference, usePreferences } from '../../src/ui/data';
 import { Text } from '../../src/ui/Text';
 import { useTheme } from '../../src/ui/theme';
 import { webCursor } from '../../src/ui/tokens';
-import { Shell } from '../../src/ui/Shell';
+import { FORM_MEASURE, Shell } from '../../src/ui/Shell';
 
 const SCHEMES: UserPreferences['narrationSpeed'][] = [0.75, 1, 1.25];
 
@@ -18,7 +18,7 @@ export default function NarrationSpeedScreen() {
   const selected = preferences.narrationSpeed;
 
   return (
-    <Shell>
+    <Shell measure={FORM_MEASURE}>
       <BackLink />
       <Text role="display" style={styles.title}>
         {t('settings.narrationSpeed')}

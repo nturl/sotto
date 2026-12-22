@@ -1,5 +1,6 @@
 /**
- * SectionEyebrow — mono label, 11px, uppercase, tracking 0.08em, ink-3.
+ * SectionEyebrow — mono label, 11px, uppercase, tracking 0.08em, ink-2
+ * (ink-3 measures 2.61:1 on canvas, too faint for text this small).
  */
 import { StyleSheet, type StyleProp, type TextStyle } from 'react-native';
 import { Text } from './Text';
@@ -12,7 +13,7 @@ export function SectionEyebrow({
   style?: StyleProp<TextStyle>;
 }) {
   return (
-    <Text role="mono" color="ink3" style={[styles.eyebrow, style]}>
+    <Text role="mono" color="ink2" style={[styles.eyebrow, style]}>
       {children}
     </Text>
   );

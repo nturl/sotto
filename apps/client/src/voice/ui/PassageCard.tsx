@@ -70,7 +70,7 @@ export function PassageCard({
             onPressToken={onPressToken}
           />
         ) : (
-          <Text role="caption" color="ink3">
+          <Text role="caption" color="ink2">
             {t('voice.loading')}
           </Text>
         )}

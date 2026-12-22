@@ -71,7 +71,7 @@ export function Transcript({
   if (captions.length === 0) {
     return (
       <View style={styles.empty}>
-        <Text role="caption" color="ink3">
+        <Text role="caption" color="ink2">
           {t('voice.transcriptEmpty')}
         </Text>
       </View>
@@ -81,7 +81,7 @@ export function Transcript({
   return (
     <ScrollView ref={scrollRef} style={styles.scroll} contentContainerStyle={styles.content}>
       {onWordPress ? (
-        <Text role="caption" size={11} color="ink3">
+        <Text role="caption" size={11} color="ink2">
           {t('voice.vocabulary.hint')}
         </Text>
       ) : null}
@@ -90,7 +90,7 @@ export function Transcript({
           key={c.id}
           style={[styles.turn, c.speaker === 'tutor' ? styles.turnTutor : styles.turnLearner]}
         >
-          <Text role="mono" size={11} color="ink3" style={styles.speakerLabel}>
+          <Text role="mono" size={11} color="ink2" style={styles.speakerLabel}>
             {c.speaker === 'tutor' ? t('voice.tutorLabel') : t('voice.learnerLabel')}
           </Text>
           <Text role="ui" color="ink" style={styles.turnText} testID={`transcript-caption-${c.id}`}>

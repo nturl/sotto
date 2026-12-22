@@ -83,7 +83,7 @@ export function RecoveryView({
         {message ?? t(spec.messageKey as MessageKey)}
       </Text>
       {spec.hintKey ? (
-        <Text role="caption" color="ink3" style={styles.text}>
+        <Text role="caption" color="ink2" style={styles.text}>
           {t(spec.hintKey as MessageKey)}
         </Text>
       ) : null}

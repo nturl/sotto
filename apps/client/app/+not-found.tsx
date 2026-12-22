@@ -22,16 +22,20 @@ export default function NotFoundScreen() {
   return (
     <Shell sidebar={false}>
       <View style={styles.body}>
-        <Text role="display" size={22}>
-          {t('notFound.title')}
-        </Text>
+        <View style={styles.text}>
+          <Text role="display">{t('notFound.title')}</Text>
+          <Text role="ui" color="ink2">
+            {t('notFound.body')}
+          </Text>
+        </View>
         <View style={styles.actions}>
-          {NOT_FOUND_LINKS.map((link) => (
+          {NOT_FOUND_LINKS.map((link, index) => (
             <Button
               key={link.href}
-              variant="secondary"
+              variant={index === 0 ? 'primary' : 'secondary'}
               title={t(link.labelKey)}
               onPress={() => router.replace(link.href)}
+              style={styles.action}
             />
           ))}
         </View>
@@ -45,8 +49,15 @@ const styles = StyleSheet.create({
     gap: space.xl,
     alignItems: 'flex-start',
   },
+  text: {
+    gap: space.md,
+  },
   actions: {
     flexDirection: 'row',
-    gap: space.sm,
+    flexWrap: 'wrap',
+    gap: space.md,
+  },
+  action: {
+    alignSelf: 'flex-start',
   },
 });

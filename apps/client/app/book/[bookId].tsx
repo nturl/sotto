@@ -23,7 +23,7 @@ export default function BookDetailScreen() {
     return (
       <Shell>
         <BackLink />
-        <Text role="caption" color="ink3" style={styles.notFound}>
+        <Text role="caption" color="ink2" style={styles.notFound}>
           {t('book.notFound')}
         </Text>
       </Shell>
@@ -67,7 +67,7 @@ export default function BookDetailScreen() {
             <Text role="ui" size={15} color="ink2" style={styles.desktopAuthor}>
               {book.author}
             </Text>
-            <Text role="caption" color="ink3" style={styles.desktopSimplified}>
+            <Text role="caption" color="ink2" style={styles.desktopSimplified}>
               {t('book.simplified')}
             </Text>
             <View style={styles.desktopMetaWrap}>
@@ -79,7 +79,7 @@ export default function BookDetailScreen() {
             <Text role="ui" size={15} style={styles.synopsis}>
               {book.synopsis}
             </Text>
-            <Text role="caption" color="ink3" style={styles.disclaimer}>
+            <Text role="caption" color="ink2" style={styles.disclaimer}>
               {t('book.disclaimer')}
             </Text>
             {actions}
@@ -103,7 +103,7 @@ export default function BookDetailScreen() {
       <Text role="ui" size={15} color="ink2" style={styles.center}>
         {book.author}
       </Text>
-      <Text role="caption" color="ink3" style={[styles.center, styles.subtitle]}>
+      <Text role="caption" color="ink2" style={[styles.center, styles.subtitle]}>
         {t('book.simplified')}
       </Text>
 
@@ -117,7 +117,7 @@ export default function BookDetailScreen() {
       <Text role="ui" size={15} style={styles.synopsis}>
         {book.synopsis}
       </Text>
-      <Text role="caption" color="ink3" style={styles.disclaimer}>
+      <Text role="caption" color="ink2" style={styles.disclaimer}>
         {t('book.disclaimer')}
       </Text>
 

@@ -32,6 +32,9 @@ export const DESKTOP_BREAKPOINT = 900;
 /** DESKTOP.md §1's second desktop tier — content region widens from 760 to
  * 1040 and gutters/top padding step from 32 to 48 above this width. */
 export const DESKTOP_WIDE_BREAKPOINT = 1200;
+/** The widest a settings list or a form gets on desktop, left-aligned in
+ * the content region. */
+export const FORM_MEASURE = 640;
 
 /** Web-only: 2px focus-visible outline + <body> background, kept in sync
  * with the active scheme. Injected/updated (not just created once) so a
@@ -56,7 +59,12 @@ function FocusOutlineStyle({ colors }: { colors: ReturnType<typeof useTheme>['co
       doc.head.appendChild(created);
       element = created;
     }
-    element.textContent = `*:focus-visible{outline:2px solid ${colors.ink};outline-offset:2px;}`;
+    element.textContent =
+      `*:focus-visible{outline:2px solid ${colors.ink};outline-offset:2px;}` +
+      // A field that draws its own box (SearchField) takes the ring; the bare
+      // input inside it would only draw a second one.
+      `[data-field] input:focus-visible{outline:none;}` +
+      `[data-field]:has(input:focus-visible){outline:2px solid ${colors.ink};outline-offset:2px;}`;
     doc.body.style.backgroundColor = colors.canvas;
   }, [colors]);
   return null;
@@ -81,6 +89,8 @@ export type ShellProps = {
    * reachable without scrolling a list of languages). Undefined for every
    * other caller, which keeps their tree exactly as it was. */
   footer?: React.ReactNode;
+  /** Caps the children's width on desktop without moving their left edge. */
+  measure?: number;
 };
 
 export function useLayoutMetrics() {
@@ -105,6 +115,7 @@ export function Shell({
   contentBottomPadding = space.xl,
   sidebar = true,
   footer,
+  measure,
 }: ShellProps) {
   const insets = useSafeAreaInsets();
   const { isDesktop, isWideDesktop, gutter } = useLayoutMetrics();
@@ -140,7 +151,11 @@ export function Shell({
         contentStyle,
       ]}
     >
-      {children}
+      {measure === undefined ? (
+        children
+      ) : (
+        <View style={{ width: '100%', maxWidth: measure }}>{children}</View>
+      )}
     </View>
   );
 

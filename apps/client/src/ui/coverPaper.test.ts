@@ -11,6 +11,7 @@ import {
   paperInk,
   PAPER_BY_CATEGORY,
   type CoverSource,
+  shortAuthorName,
 } from './coverPaper';
 
 function source(partial: Partial<CoverSource> & { id: string }): CoverSource {
@@ -157,5 +158,19 @@ describe('coverArt', () => {
     expect(BAND_TOP).toBeCloseTo(0.63);
     expect(BAND_HEIGHT).toBeCloseTo(0.37);
     expect(BAND_TOP + BAND_HEIGHT).toBeCloseTo(1);
+  });
+});
+
+describe('shortAuthorName', () => {
+  it.each([
+    ['Charles Perrault', 'C. Perrault'],
+    ['Jean de La Fontaine', 'J. de La Fontaine'],
+    ['Edmondo De Amicis', 'E. De Amicis'],
+    ['Machado de Assis', 'M. de Assis'],
+    ['Voltaire', 'Voltaire'],
+    ['Traditional (Catalan folk tale)', 'Traditional'],
+    ['', ''],
+  ])('%s becomes %s', (author, expected) => {
+    expect(shortAuthorName(author)).toBe(expected);
   });
 });

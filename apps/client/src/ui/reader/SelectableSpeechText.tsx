@@ -34,25 +34,15 @@ import { colors as lightColors, motion, radius, type schemes } from '@sotto/core
 // base color follows the active scheme too — see
 // ui/theme/ThemedText.tsx's doc comment.
 import { ThemedText as Text, useTheme } from '../theme';
-import { peachSelection, peachSelectionOpaque } from '../tokens';
+import { markerBand, peachSelection, peachSelectionOpaque } from '../tokens';
 import { useReducedMotion } from '../useReducedMotion';
 import type { SpeechSentence, SpeechToken } from '../SpeechFillText';
+import { glueTokens } from './glueTokens';
 
-/**
- * The mockup's `.w.saved` (line 107) is a marker band, not a block fill:
- * `linear-gradient(transparent 62%, var(--mark) 62%, var(--mark) 92%,
- * transparent 92%)` — mark-coloured from 62% to 92% of the line box, so it
- * reads as a highlighter sweep under the word rather than as the same
- * device as the peach selection fill. RN Web forwards `backgroundImage`
- * straight to CSS; native has no gradient in a Text background, so there it
- * stays a plain mark fill (disclosed in DESIGN.md). The invented
- * `skewX(-10deg)` appears nowhere in the mockup and is gone.
- */
-const SAVED_BAND = `linear-gradient(transparent 62%, ${lightColors.mark} 62%, ${lightColors.mark} 92%, transparent 92%)`;
-const savedStyle: TextStyle =
-  Platform.OS === 'web'
-    ? ({ backgroundImage: SAVED_BAND } as TextStyle)
-    : { backgroundColor: lightColors.mark };
+/** Holds a word and its punctuation on one line (see glueTokens). Native
+ * text is one run already and never splits them. */
+const noWrap = (Platform.OS === 'web' ? { whiteSpace: 'nowrap' } : {}) as TextStyle;
+const NBSP = '\u00A0';
 
 const LONG_PRESS_MS = 350;
 
@@ -118,12 +108,11 @@ function SpeechWord({
   }, [spoken, reduced, fill]);
 
   const filled = selected || previewSelected;
-  // A highlighted word sits on artwork, not on chrome: the peach selection
-  // fill and the mark band carry one colourway in both schemes (PLAN
-  // decision 7 fixes the selection at rgba(242,200,180,.55)), so the text on
-  // them comes from the light palette too. In dark, the active `colors.ink`
-  // is cream and measured 2.95:1 on the mark.
-  const scheme = filled || saved ? lightColors : colors;
+  // The peach selection fill keeps one colourway in both schemes (PLAN
+  // decision 7 fixes it at rgba(242,200,180,.55)), so the text on it comes
+  // from the light palette. The saved-word band only covers the foot of the
+  // line, so most of the glyph is on the page: both follow the active scheme.
+  const scheme = filled ? lightColors : colors;
   // On a dark ground the 55% fill composites to a muddy grey, so the
   // selection uses the opaque equivalent there (see ui/tokens.ts).
   const selectionFill =
@@ -157,7 +146,7 @@ function SpeechWord({
           backgroundColor: filled ? selectionFill : 'transparent',
           borderRadius: radius.sm,
         },
-        saved && !filled ? savedStyle : null,
+        saved && !filled ? markerBand(colors.mark) : null,
       ]}
     >
       {text}
@@ -276,25 +265,36 @@ export function SelectableSpeechText({
           <RNText
             onLongPress={onLongPressSentence ? () => onLongPressSentence(sentence) : undefined}
           >
-            {sentence.tokens.map((token, i) => (
-              <Fragment key={token.id}>
-                {!cjk && i > 0 && token.spaceBefore !== false ? <RNText> </RNText> : null}
-                <SpeechWord
-                  tokenId={token.id}
-                  text={token.text}
-                  spoken={token.spoken}
-                  selected={!!selectedSpanTokenIds?.has(token.id)}
-                  previewSelected={!!previewSpan?.has(token.id)}
-                  saved={!!token.saved}
-                  reduced={reduced}
-                  isWord={!!token.isWord}
-                  colors={colors}
-                  onPress={onTap && token.isWord ? () => onTap(token, sentence) : undefined}
-                  onPointerDown={token.isWord ? (e) => handlePointerDown(token.id, e) : undefined}
-                  onPointerEnter={token.isWord ? () => handlePointerEnter(token.id) : undefined}
-                />
-              </Fragment>
-            ))}
+            {glueTokens(sentence.tokens, cjk).map((group, groupIndex) => {
+              const words = group.map((token, i) => (
+                <Fragment key={token.id}>
+                  {!cjk && i > 0 && token.spaceBefore !== false ? <RNText>{NBSP}</RNText> : null}
+                  <SpeechWord
+                    tokenId={token.id}
+                    text={token.text}
+                    spoken={token.spoken}
+                    selected={!!selectedSpanTokenIds?.has(token.id)}
+                    previewSelected={!!previewSpan?.has(token.id)}
+                    saved={!!token.saved}
+                    reduced={reduced}
+                    isWord={!!token.isWord}
+                    colors={colors}
+                    onPress={onTap && token.isWord ? () => onTap(token, sentence) : undefined}
+                    onPointerDown={token.isWord ? (e) => handlePointerDown(token.id, e) : undefined}
+                    onPointerEnter={token.isWord ? () => handlePointerEnter(token.id) : undefined}
+                  />
+                </Fragment>
+              ));
+              const first = group[0]!;
+              return (
+                <Fragment key={first.id}>
+                  {!cjk && groupIndex > 0 && first.spaceBefore !== false ? (
+                    <RNText> </RNText>
+                  ) : null}
+                  {group.length > 1 ? <RNText style={noWrap}>{words}</RNText> : words}
+                </Fragment>
+              );
+            })}
           </RNText>
         </Fragment>
       ))}

@@ -57,7 +57,7 @@ export function TextFallback({ onSend, prefill }: TextFallbackProps) {
         value={value}
         onChangeText={setValue}
         placeholder={t('voice.textFallbackPlaceholder')}
-        placeholderTextColor={colors.ink3}
+        placeholderTextColor={colors.ink2}
         style={styles.input}
         onSubmitEditing={send}
         returnKeyType="send"

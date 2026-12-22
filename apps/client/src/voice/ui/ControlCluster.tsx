@@ -435,7 +435,7 @@ export function ControlCluster({
               ? 'Waiting for microphone permission'
               : 'Microphone enabled'}
       </Text>
-      <Text role="mono" size={11} color="ink3" style={[styles.controlText, styles.stateLabel]}>
+      <Text role="mono" size={11} color="ink2" style={[styles.controlText, styles.stateLabel]}>
         {t(`voice.state.${voiceState}` as const)}
       </Text>
 

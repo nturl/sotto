@@ -32,6 +32,26 @@ export type CoverSource = {
   coverInk?: CoverInk;
 };
 
+/** Name particles that belong to the surname: "de La Fontaine", not
+ * "Fontaine". */
+const SURNAME_PARTICLE = /^(?:d[aeiou]|del|della|dos|das|la|le|van|von)$/i;
+
+/**
+ * "Charles Perrault" as "C. Perrault", for a tile or a cover too narrow for
+ * the whole name. A parenthetical credit ("Traditional (Catalan folk tale)")
+ * is dropped, and a single name is left alone.
+ */
+export function shortAuthorName(author: string): string {
+  const parts = author
+    .replace(/\s*\([^)]*\)/g, '')
+    .trim()
+    .split(/\s+/);
+  if (parts.length < 2) return parts[0] || author;
+  let surname = parts.length - 1;
+  while (surname > 1 && SURNAME_PARTICLE.test(parts[surname - 1]!)) surname -= 1;
+  return `${parts[0]!.charAt(0)}. ${parts.slice(surname).join(' ')}`;
+}
+
 /**
  * Which cover a book gets. Direction B (planning/design/COVERS-DIRECTIONS
  * -SPEC.md): a book with authored art wears it and the app prints the title

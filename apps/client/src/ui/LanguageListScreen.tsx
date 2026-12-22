@@ -10,7 +10,7 @@ import { useT, type MessageKey } from '../i18n/useT';
 import { BackLink } from './BackLink';
 import { localizedName, type LanguageOption } from './languages';
 import { OptionRow } from './OptionRow';
-import { Shell } from './Shell';
+import { FORM_MEASURE, Shell } from './Shell';
 import { Text } from './Text';
 
 export type LanguageListScreenProps = {
@@ -30,7 +30,7 @@ export function LanguageListScreen({
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
-    <Shell>
+    <Shell measure={FORM_MEASURE}>
       <BackLink fallback="/settings" />
       <Text role="display" style={styles.title}>
         {t(titleKey)}

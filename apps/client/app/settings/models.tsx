@@ -9,8 +9,7 @@ import { modelsForTier, totalSizeMb } from '@sotto/voice';
 import { space } from '@sotto/core/theme';
 import { useT } from '../../src/i18n/useT';
 import { BackLink } from '../../src/ui/BackLink';
-import { SectionEyebrow } from '../../src/ui/SectionEyebrow';
-import { Shell } from '../../src/ui/Shell';
+import { FORM_MEASURE, Shell } from '../../src/ui/Shell';
 import { Text } from '../../src/ui/Text';
 import { browserAvailability } from '../../src/voice/availability';
 import { useOwnProviderStatus } from '../../src/voice/ownProviderStatus';
@@ -46,10 +45,12 @@ export default function TutorModelsScreen() {
   useEffect(recheck, [recheck]);
 
   return (
-    <Shell>
+    <Shell measure={FORM_MEASURE}>
       <BackLink />
       <View style={styles.body}>
-        <SectionEyebrow>{t('tutor.browser.settingsRow')}</SectionEyebrow>
+        <Text role="display" style={styles.title}>
+          {t('tutor.browser.settingsRow')}
+        </Text>
         {state ? (
           <TutorModelsPanel
             state={state}
@@ -57,7 +58,7 @@ export default function TutorModelsScreen() {
             ownProviderStatus={ownProviderStatus}
           />
         ) : null}
-        <Text role="caption" color="ink3">
+        <Text role="caption" color="ink2">
           {t('tutor.browser.eventualTotal', { size: totalSizeMb(modelsForTier(tier)) })}
         </Text>
       </View>
@@ -68,5 +69,8 @@ export default function TutorModelsScreen() {
 const styles = StyleSheet.create({
   body: {
     gap: space.md,
+  },
+  title: {
+    marginBottom: space.md,
   },
 });

@@ -168,7 +168,12 @@ export function TodaysStorySpread({ book, onRead, onListen, onAbout }: TodaysSto
         <Text role="mono" color="ink2" style={styles.meta}>
           {meta}
         </Text>
-        <Text role="display" size={isDesktop ? 30 : 22} numberOfLines={2} style={styles.title}>
+        <Text
+          role="display"
+          size={isDesktop ? 30 : 22}
+          numberOfLines={2}
+          style={[styles.title, { lineHeight: isDesktop ? 36 : 27 }]}
+        >
           {book.title}
         </Text>
         {isDesktop && book.synopsis ? (
@@ -242,9 +247,12 @@ const styles = StyleSheet.create({
   meta: {
     textTransform: 'uppercase',
   },
+  // The display role's 1.05 line-height, inside numberOfLines' clip, cut the
+  // descenders off a title's last line ("Seguin"); the line-height is set
+  // where the size is.
   title: {
     marginTop: space.sm,
-    marginBottom: 6,
+    marginBottom: space.md,
   },
   // The mockup caps the synopsis at 46ch. React Native has no `ch`, so this
   // is 46 characters of Inter 15 at its ~9px digit advance.

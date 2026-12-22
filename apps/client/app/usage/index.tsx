@@ -68,7 +68,7 @@ function StatBlock({
         {` / ${cap}${unit ? ` ${unit}` : ''}`}
       </Text>
       <SegmentedBar used={used} cap={cap} />
-      <Text role="caption" color="ink3" style={styles.resetLine}>
+      <Text role="caption" color="ink2" style={styles.resetLine}>
         {resetLabel}
       </Text>
       {overCap && overCapMessage ? (
@@ -185,7 +185,7 @@ export default function UsageScreen() {
           {t('usage.sessions.title')}
         </Text>
         <Card padding={0} style={styles.sessionsCard}>
-          <Text role="caption" color="ink3" style={styles.sessionsEmpty}>
+          <Text role="caption" color="ink2" style={styles.sessionsEmpty}>
             {me.me.hostedSessions === undefined
               ? 'Session history is unavailable from this server.'
               : me.me.hostedSessions.length === 0

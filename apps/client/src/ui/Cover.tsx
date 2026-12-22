@@ -39,6 +39,7 @@ import {
   coverMark,
   coverPaper,
   paperInk,
+  shortAuthorName,
   type CoverSource,
 } from './coverPaper';
 import { fonts } from './fonts';
@@ -127,6 +128,9 @@ export function Cover({
   // still reads — the artwork itself, or the paper, the spine and the one
   // big mark.
   const typographic = width >= MIN_TYPOGRAPHIC_WIDTH;
+  // The type scales with the cover, so beside the level stamp there is room
+  // for about eleven capitals at every size, which cut most full names off.
+  const author = shortAuthorName(book.author);
   const titleSize = px(13);
   const authorSize = px(8);
   const stampSize = px(9);
@@ -191,7 +195,7 @@ export function Cover({
                   textTransform: 'uppercase',
                 }}
               >
-                {book.author}
+                {author}
               </Text>
               <Text
                 onLayout={(event) => setStampWidth(event.nativeEvent.layout.width)}
@@ -290,7 +294,7 @@ export function Cover({
                 textTransform: 'uppercase',
               }}
             >
-              {book.author}
+              {author}
             </Text>
 
             <Text

@@ -735,7 +735,7 @@ export default function VoiceScreen() {
           <Text role="caption" color="warn" style={styles.recoveryText}>
             {unavailableMessage}
           </Text>
-          <Text role="caption" color="ink3" style={styles.recoveryText}>
+          <Text role="caption" color="ink2" style={styles.recoveryText}>
             {t('voice.unavailableHint')}
           </Text>
           <View style={styles.recoveryButtons}>
@@ -790,7 +790,7 @@ export default function VoiceScreen() {
             disabled={!session.activePath}
             title={t('voice.start')}
             onPress={session.start}
-            style={styles.recoveryButton}
+            style={styles.startButton}
           />
         </View>
       ) : session.startControl === 'active' ? (
@@ -933,6 +933,11 @@ function createStyles(colors: ReturnType<typeof useTheme>['colors']) {
     },
     startRow: {
       alignItems: 'center',
+    },
+    startButton: {
+      width: '100%',
+      maxWidth: 400,
+      alignSelf: 'center',
     },
     textFallback: {
       marginTop: space.xs,

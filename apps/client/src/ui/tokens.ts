@@ -2,7 +2,7 @@
  * Small helpers that derive values from @sotto/core/theme tokens.
  * Nothing here introduces a new color/size — only derivations of tokens.
  */
-import { Platform, type ViewStyle } from 'react-native';
+import { Platform, type TextStyle, type ViewStyle } from 'react-native';
 import { colors } from '@sotto/core/theme';
 
 /** Expand a #RRGGBB token to an rgba() string at the given alpha. */
@@ -44,3 +44,14 @@ export const peachUnderline = withAlpha(colors.peach, 0.35);
 export const webCursor = (Platform.OS === 'web'
   ? { cursor: 'pointer' }
   : {}) as unknown as ViewStyle;
+
+/** The saved-word marker as a band behind the lower part of a line of text
+ * (mockup `.w.saved`). It is painted behind the glyphs, so descenders stay
+ * whole. Native has no gradient in a Text background and gets a flat fill. */
+export function markerBand(mark: string): TextStyle {
+  return Platform.OS === 'web'
+    ? ({
+        backgroundImage: `linear-gradient(transparent 62%, ${mark} 62%, ${mark} 92%, transparent 92%)`,
+      } as TextStyle)
+    : { backgroundColor: mark };
+}

@@ -9,17 +9,17 @@
  * `src/ui/libraryFilters.ts` (RN-free, tested); this file is the rendering.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { radius, space } from '@sotto/core/theme';
+import { space } from '@sotto/core/theme';
 import { isFilterEmpty, resolvePacksBanner } from '../../src/state/selectors';
 import { useT, type MessageKey } from '../../src/i18n/useT';
 import { Button } from '../../src/ui/Button';
 import { useCloud } from '../../src/cloud/provider';
 import { useLibrary, usePreferences, type LibraryBook } from '../../src/ui/data';
-import { fonts } from '../../src/ui/fonts';
+import { EmptyState } from '../../src/ui/EmptyState';
 import { showImportAffordance } from '../../src/ui/importAffordance';
-import { PlusGlyph, SearchGlyph } from '../../src/ui/Glyphs';
+import { PlusGlyph } from '../../src/ui/Glyphs';
 import { IconButton } from '../../src/ui/IconButton';
 import { languageNameFor } from '../../src/ui/languages';
 import { LevelScale } from '../../src/ui/LevelScale';
@@ -34,6 +34,7 @@ import {
   type LibraryFilters,
 } from '../../src/ui/libraryFilters';
 import { Rail } from '../../src/ui/Rail';
+import { SearchField } from '../../src/ui/SearchField';
 import { Shell, useLayoutMetrics } from '../../src/ui/Shell';
 import { Text } from '../../src/ui/Text';
 import { useTheme } from '../../src/ui/theme';
@@ -119,8 +120,6 @@ export default function LibraryScreen() {
   const preferences = usePreferences();
   const cloud = useCloud();
   const { sectionGap, isDesktop } = useLayoutMetrics();
-  const { colors } = useTheme();
-  const themed = useMemo(() => createStyles(colors), [colors]);
 
   // Run 7 card B, directive 6: the filter used to be plain component state,
   // so a refresh, a back-navigation or a direct link all silently dropped
@@ -202,17 +201,22 @@ export default function LibraryScreen() {
   const filterEmpty = banner.kind === 'none' && !trimmedQuery && hasFilters && isFilterEmpty(rails);
 
   const searchField = (
-    <View style={[themed.search, isDesktop ? styles.searchDesktop : styles.searchPhone]}>
-      <SearchGlyph size={16} color={colors.ink2} />
-      <TextInput
-        value={query}
-        onChangeText={setQuery}
-        placeholder={t('library.searchPlaceholder')}
-        placeholderTextColor={colors.ink2}
-        accessibilityLabel={t('library.a11y.search')}
-        style={themed.searchInput}
-      />
-    </View>
+    <SearchField
+      value={query}
+      onChange={setQuery}
+      style={isDesktop ? styles.searchDesktop : styles.searchPhone}
+    />
+  );
+
+  // Nothing matched: say so, offer the way out, and keep some books in reach.
+  const suggestions = library.recommended.length > 0 ? library.recommended : library.books;
+  const suggestionRail = (
+    <Rail
+      title={t('home.rail.recommendedPlain')}
+      books={suggestions}
+      onPressBook={openBook}
+      ribbonBookId={library.currentBookId}
+    />
   );
 
   const levelScale = (
@@ -327,19 +331,24 @@ export default function LibraryScreen() {
           />
         </View>
       ) : trimmedQuery && rails[0]?.books.length === 0 ? (
-        <Text role="caption" color="ink3" style={styles.noResults}>
-          {t('library.noResults', { query: trimmedQuery })}
-        </Text>
-      ) : filterEmpty ? (
-        <View style={styles.banner}>
-          <Text role="caption" color="ink2">
-            {t('packs.status.emptyFilter')}
-          </Text>
-          <Button
-            variant="secondary"
-            title={t('packs.status.clearFilters')}
-            onPress={() => setFilters({ collection: 'all', level: undefined })}
+        <View style={{ gap: sectionGap }}>
+          <EmptyState
+            title={t('library.noResults', { query: trimmedQuery })}
+            body={t('library.noResultsHint')}
+            action={{ title: t('library.clearSearch'), onPress: () => setQuery('') }}
           />
+          {suggestionRail}
+        </View>
+      ) : filterEmpty ? (
+        <View style={{ gap: sectionGap }}>
+          <EmptyState
+            title={t('packs.status.emptyFilter')}
+            action={{
+              title: t('packs.status.clearFilters'),
+              onPress: () => setFilters({ collection: 'all', level: undefined }),
+            }}
+          />
+          {suggestionRail}
         </View>
       ) : (
         <View style={[styles.rails, { gap: sectionGap }]}>
@@ -417,34 +426,7 @@ const styles = StyleSheet.create({
     gap: space.md,
     alignItems: 'flex-start',
   },
-  noResults: {
-    textAlign: 'center',
-    marginTop: space.xxxl,
-  },
   rails: {
     marginTop: 28,
   },
 });
-
-function createStyles(colors: ReturnType<typeof useTheme>['colors']) {
-  return StyleSheet.create({
-    // Mockup `.search`: surface-2, radius 10, 9/12 padding, glyph + field.
-    search: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: space.sm,
-      backgroundColor: colors.surface2,
-      borderRadius: radius.md,
-      paddingVertical: 9,
-      paddingHorizontal: 12,
-      minHeight: 40,
-    },
-    searchInput: {
-      flex: 1,
-      fontFamily: fonts.interRegular,
-      fontSize: 14,
-      color: colors.ink,
-      padding: 0,
-    },
-  });
-}

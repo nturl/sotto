@@ -132,11 +132,11 @@ export function TutorSizePicker({ onChanged }: { onChanged?: () => void }) {
                 <Text role="ui" size={15}>
                   {t(`tutor.size.${tier}` as const)}
                 </Text>
-                <Text role="caption" color="ink3">
+                <Text role="caption" color="ink2">
                   {t('tutor.browser.sizeMb', { size: total })}
                 </Text>
               </View>
-              <Text role="caption" color="ink3">
+              <Text role="caption" color="ink2">
                 {disabled
                   ? t('tutor.size.needsCapableDevice')
                   : t(`tutor.size.${tier}Hint` as const)}
@@ -145,7 +145,7 @@ export function TutorSizePicker({ onChanged }: { onChanged?: () => void }) {
           );
         })}
       </View>
-      <Text role="caption" color="ink3">
+      <Text role="caption" color="ink2">
         {t('tutor.size.keepsBoth')}
       </Text>
     </View>
@@ -245,7 +245,7 @@ export function TutorModelsPanel({
         <Text role="caption" color="warn" style={styles.centered}>
           {t('tutor.browser.unsupported')}
         </Text>
-        <Text role="caption" color="ink3" style={styles.centered}>
+        <Text role="caption" color="ink2" style={styles.centered}>
           {t('tutor.browser.unsupportedHint')}
         </Text>
         {ownProviderNote}
@@ -259,7 +259,7 @@ export function TutorModelsPanel({
         <Text role="caption" color="ink2" style={styles.centered}>
           {t('tutor.browser.ready')}
         </Text>
-        <Text role="caption" color="ink3" style={styles.centered}>
+        <Text role="caption" color="ink2" style={styles.centered}>
           {t('tutor.browser.sliceNote')}
         </Text>
         <TutorSizePicker onChanged={onChanged} />
@@ -292,7 +292,7 @@ export function TutorModelsPanel({
                 <Text role="ui" size={14}>
                   {m.name}
                 </Text>
-                <Text role="caption" color="ink3">
+                <Text role="caption" color="ink2">
                   {t('tutor.browser.sizeMb', { size: m.sizeMb })}
                 </Text>
               </View>
@@ -302,7 +302,7 @@ export function TutorModelsPanel({
         })}
       </View>
 
-      <Text role="caption" color="ink3" style={styles.centered}>
+      <Text role="caption" color="ink2" style={styles.centered}>
         {t('tutor.browser.privacy')}
       </Text>
 
@@ -314,7 +314,7 @@ export function TutorModelsPanel({
           {/* The library's own error, untranslated on purpose: it names the
               file or device that failed, which is the only thing that makes
               a download failure diagnosable from a bug report. */}
-          <Text role="mono" size={11} color="ink3" style={styles.centered}>
+          <Text role="mono" size={11} color="ink2" style={styles.centered}>
             {failure}
           </Text>
         </>

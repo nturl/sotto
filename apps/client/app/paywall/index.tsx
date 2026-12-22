@@ -351,7 +351,7 @@ export default function PaywallScreen() {
               ) : null}
             </View>
 
-            <Text role="caption" color="ink2" accessibilityLiveRegion="polite">
+            <Text role="caption" color="ink2" accessibilityLiveRegion="polite" style={styles.terms}>
               {trial
                 ? trial.eligible && trial.trialDays > 0
                   ? t('paywall.trial.eligible', {
@@ -380,7 +380,7 @@ export default function PaywallScreen() {
             />
 
             {Platform.OS === 'ios' && selected ? (
-              <Text role="caption" color="ink3" style={styles.webPriceCaption}>
+              <Text role="caption" color="ink2" style={styles.webPriceCaption}>
                 {t('paywall.webPrice.prefix', { price: priceLabel(selected, interval, t) })}
                 <Text role="caption" color="accent" onPress={openWeb}>
                   {t('paywall.webPrice.link')}
@@ -412,11 +412,11 @@ export default function PaywallScreen() {
           </>
         )}
 
-        <Text role="caption" color="ink3" style={styles.legal}>
+        <Text role="caption" color="ink2" style={styles.legal}>
           {t('paywall.legal.prefix')}
           <Text
             role="caption"
-            color="ink3"
+            color="ink2"
             style={styles.legalLink}
             onPress={() => void Linking.openURL(TERMS_URL)}
           >
@@ -425,7 +425,7 @@ export default function PaywallScreen() {
           {t('paywall.legal.and')}
           <Text
             role="caption"
-            color="ink3"
+            color="ink2"
             style={styles.legalLink}
             onPress={() => void Linking.openURL(PRIVACY_URL)}
           >
@@ -499,8 +499,11 @@ function createStyles() {
       gap: 4,
       marginBottom: space.md,
     },
+    terms: {
+      marginBottom: space.xl,
+    },
     cta: {
-      marginBottom: space.sm,
+      marginBottom: space.lg,
     },
     webPriceCaption: {
       textAlign: 'center',

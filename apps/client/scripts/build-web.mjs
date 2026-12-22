@@ -23,7 +23,8 @@
  * dist/app.html (and the manifest/meta/__SOTTO_STATIC__ injections below
  * run against app.html instead), then the static landing source at
  * web/landing/index.html is copied in as the new dist/index.html, along
- * with the four TTFs it references at /fonts/. vercel.json's catch-all
+ * with the shelf data it loads (scripts/landing-books.mjs); its own media and
+ * fonts live in public/landing/. vercel.json's catch-all
  * rewrite and public/sw.js's offline fallback both point at /app.html so
  * the app keeps serving every other path on the same origin.
  */
@@ -41,13 +42,11 @@ import {
 } from 'node:fs';
 import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { colors } from '@sotto/core/theme';
+import { landingBooks, landingBooksScript } from './landing-books.mjs';
 import { injectNoindex, isPaidClientBuild, robotsTxt, sitemapXml } from './seo.mjs';
-
-const require = createRequire(import.meta.url);
 
 const clientDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const packsDir = path.resolve(clientDir, '../../packages/content/packs');
@@ -155,21 +154,11 @@ if (!paid) {
 }
 console.log(`web build: robots.txt${paid ? ' (paid origin, closed)' : ' + sitemap.xml'} written`);
 
-// --- Landing page: copy source to dist/index.html, fonts to dist/fonts/ ----
+// --- Landing page: copy source to dist/index.html, shelf data to dist/landing/ ---
 copyFileSync(path.join(clientDir, 'web/landing/index.html'), path.join(dist, 'index.html'));
-const fontsDir = path.join(dist, 'fonts');
-mkdirSync(fontsDir, { recursive: true });
-const landingFonts = [
-  '@expo-google-fonts/fraunces/300Light/Fraunces_300Light.ttf',
-  '@expo-google-fonts/fraunces/400Regular/Fraunces_400Regular.ttf',
-  '@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf',
-  '@expo-google-fonts/inter/500Medium/Inter_500Medium.ttf',
-];
-for (const specifier of landingFonts) {
-  const src = require.resolve(specifier);
-  copyFileSync(src, path.join(fontsDir, path.basename(src)));
-}
-console.log(`web build: landing page + ${landingFonts.length} fonts copied to dist/`);
+const shelf = landingBooks(packsDir);
+writeFileSync(path.join(dist, 'landing/books.js'), landingBooksScript(shelf));
+console.log(`web build: landing page + shelf of ${shelf.length} books written to dist/`);
 
 // --- A3: service-worker precache manifest -----------------------------------
 // Every file the export produced outside of dist/content (the packs are

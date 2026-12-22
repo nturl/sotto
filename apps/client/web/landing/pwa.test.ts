@@ -17,7 +17,7 @@ describe('installing from the landing page', () => {
 
   it('gives visitors a visible, accessible header route to add Sotto', () => {
     expect(html).toMatch(
-      /<header>[\s\S]*?class="signin"[\s\S]*?class="install-action" href="#install" aria-label="Add to Home Screen"/,
+      /<header>[\s\S]*?class="signin"[\s\S]*?class="install-action" href="#install">\s*Add to phone/,
     );
     expect(html).toMatch(/\.install-action\s*\{[\s\S]*?min-height:\s*44px;/);
     expect(html).toMatch(/@media \(display-mode: standalone\)[\s\S]*?\.install-action/);

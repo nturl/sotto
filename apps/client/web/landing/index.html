@@ -68,87 +68,54 @@
         window.location.replace('/start');
       }
     </script>
+    <!-- cleo: colour=multi -->
     <!--
-  Cleo landing V5, "The Open Spread" (2026-09-06). Spec: planning/design/LANDING-V5.md.
-  Register: scrollytelling stage. One open book, five scenes (Read, Tap, Listen, Speak,
-  Power) driven by an IntersectionObserver on the copy blocks at 1240px and up; a tab row
-  drives the same data-state under 1240px and under prefers-reduced-motion. With JavaScript
-  off every pane renders stacked inside the book and the scenes read as sections.
-  Fonts are Fraunces 300/400 and Inter 400/500, served same-origin from /fonts/ (copied at
-  build from @expo-google-fonts by scripts/build-web.mjs). The two product screenshots live in
-  public/landing/, which the Expo export copies to dist/ — inline as data URIs they could not be
-  cached apart from the HTML and loading="lazy" did nothing for them (2026-09-21).
+  "Day into night" (2026-12-21). The page is one picture book spread that goes from day to
+  night: a goat on a crag, its story, the shelf, then a night scene for the tutor and the prices.
+  The two wide scenes extend Sotto's own covers (La Chèvre de M. Seguin, Les Étoiles).
+  Fonts, scenes and video are in public/landing/. The shelf and every passage come from
+  /landing/books.js, which scripts/landing-books.mjs writes from the content packs at build time;
+  covers and narration are the packs' own files. Without JavaScript the first story still reads.
 -->
     <style>
       @font-face {
-        font-family: 'Fraunces';
-        src: url('/fonts/Fraunces_300Light.ttf') format('truetype');
-        font-weight: 300;
-        font-style: normal;
+        font-family: Jost;
+        src: url(/landing/fonts/jost.woff2) format('woff2');
+        font-weight: 400 500;
         font-display: swap;
       }
       @font-face {
-        font-family: 'Fraunces';
-        src: url('/fonts/Fraunces_400Regular.ttf') format('truetype');
-        font-weight: 400;
-        font-style: normal;
+        font-family: Literata;
+        src: url(/landing/fonts/literata.woff2) format('woff2');
+        font-weight: 400 500;
         font-display: swap;
       }
       @font-face {
-        font-family: 'Inter';
-        src: url('/fonts/Inter_400Regular.ttf') format('truetype');
-        font-weight: 400;
-        font-style: normal;
+        font-family: Wordmark;
+        src: url(/landing/fonts/wordmark.woff2) format('woff2');
         font-display: swap;
       }
-      @font-face {
-        font-family: 'Inter';
-        src: url('/fonts/Inter_500Medium.ttf') format('truetype');
-        font-weight: 500;
-        font-style: normal;
-        font-display: swap;
-      }
-
       :root {
-        /* DESIGN.md light "Paper" tokens. ink-3 (#9C9287) is 2.6:1 on paper and is
-           deliberately absent: never for text. */
+        color-scheme: light;
+        --sky: #eecfa3;
         --canvas: #f4ecdf;
         --surface: #fbf6ec;
         --surface-2: #efe4d2;
         --ink: #221e1b;
         --ink-2: #6e6459;
         --on-accent: #1a1614;
-        --hairline: rgba(34, 30, 27, 0.12);
+        --coral: #e4572e;
         --peach: #f2c8b4;
-        --tap: rgba(242, 200, 180, 0.18);
         --mark: #ffd8a8;
-        --quiet: #b5ab9f;
-        --accent: #e4572e;
-        --cover: #1f4f57;
-
-        --serif: 'Fraunces', 'Iowan Old Style', 'Palatino', Georgia, serif;
-        --sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
-        --mono: ui-monospace, 'SF Mono', Menlo, monospace;
-
-        --measure: 36rem;
-        --wide: 72rem;
-        --gutter: 20px;
-        --section: 64px;
-        --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-        --state: 240ms;
+        --teal: #1f4f57;
+        --gut: clamp(20px, 5vw, 72px);
+        --edge: max(var(--gut), calc((100% - 1320px) / 2 + var(--gut)));
       }
-      @media (min-width: 900px) {
-        :root {
-          --gutter: 48px;
-          --section: 112px;
-        }
-      }
-
       * {
         box-sizing: border-box;
+        min-width: 0;
       }
       html {
-        background: var(--canvas);
         -webkit-font-smoothing: antialiased;
         scroll-behavior: smooth;
       }
@@ -156,1016 +123,858 @@
         margin: 0;
         background: var(--canvas);
         color: var(--ink);
-        font: 400 1rem/1.55 var(--sans);
-        font-feature-settings: 'ss01', 'cv11';
+        overflow-x: clip;
+      }
+      h1,
+      h2,
+      h3,
+      p,
+      ul,
+      ol,
+      dl,
+      dd,
+      figure {
+        margin: 0;
+        padding: 0;
+      }
+      ul,
+      ol {
+        list-style: none;
+      }
+      h1,
+      h2,
+      h3 {
+        font-weight: 500;
+        text-wrap: balance;
+      }
+      p {
+        text-wrap: pretty;
       }
       a {
-        color: var(--ink);
-        text-decoration: underline;
-        text-decoration-color: var(--hairline);
-        text-underline-offset: 0.18em;
-        transition: text-decoration-color 120ms ease;
+        color: inherit;
+        text-underline-offset: 0.2em;
+        text-decoration-thickness: 1px;
       }
-      a:hover {
-        text-decoration-color: var(--ink-2);
+      button {
+        font: inherit;
+        color: inherit;
+        background: none;
+        border: 0;
+        padding: 0;
+        cursor: pointer;
       }
-      :focus-visible {
-        outline: 1.5px solid var(--ink);
-        outline-offset: 3px;
+      img,
+      video {
+        display: block;
+        max-width: 100%;
+        height: auto;
       }
       [hidden] {
         display: none !important;
       }
-
-      .col {
-        width: 100%;
-        max-width: var(--wide);
-        margin: 0 auto;
-        padding: 0 var(--gutter);
+      :focus-visible {
+        outline: 2px solid currentColor;
+        outline-offset: 3px;
       }
-      .measure {
-        max-width: var(--measure);
-      }
-      section {
-        padding-top: var(--section);
-      }
-      .meta {
-        font: 400 0.6875rem/1.2 var(--mono);
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        color: var(--ink-2);
-      }
-      h2 {
-        font: 300 1.75rem/1.15 var(--serif);
-        letter-spacing: -0.01em;
-        margin: 0 0 24px;
-      }
-      .tap-link {
-        display: inline-flex;
-        align-items: center;
-        min-height: 44px;
-      }
-
-      /* 1 Masthead */
-      header {
-        border-bottom: 1px solid var(--hairline);
-      }
-      header .col {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 16px;
-        padding-top: 12px;
-        padding-bottom: 12px;
+      .wrap {
+        max-width: 1320px;
+        margin-inline: auto;
+        padding-inline: var(--gut);
       }
       .wordmark {
-        display: inline-flex;
-        align-items: center;
-        min-height: 44px;
-        font: 300 1.5rem/1 var(--serif);
+        font:
+          400 28px/44px Wordmark,
+          Georgia,
+          serif;
         letter-spacing: -0.01em;
-        color: var(--ink);
         text-decoration: none;
       }
-      .header-actions {
+      .top {
         display: flex;
+        justify-content: space-between;
         align-items: center;
-        gap: 8px;
-        flex-shrink: 0;
+        padding-block: 14px;
       }
-      .meta a {
-        color: var(--ink-2);
-        text-decoration-color: var(--hairline);
+      .top nav {
+        display: flex;
+        gap: 24px;
       }
+      .signin,
       .install-action {
         display: inline-flex;
         align-items: center;
         min-height: 44px;
-        padding: 0 10px;
-        color: var(--ink);
-        font: 500 0.8125rem/1 var(--sans);
         text-decoration: none;
+        white-space: nowrap;
       }
+      .signin:hover,
       .install-action:hover {
         text-decoration: underline;
-        text-decoration-color: var(--ink);
-      }
-      /* The one door for a returning subscriber: lit, not shouted. Peach fill with a
-         peach halo (brand-tinted, never neutral); coral only on hover. */
-      .signin {
-        display: inline-flex;
-        align-items: center;
-        min-height: 40px;
-        padding: 0 16px;
-        border-radius: 999px;
-        background: var(--peach);
-        color: var(--on-accent);
-        font: 500 0.875rem/1 var(--sans);
-        text-decoration: none;
-        box-shadow: 0 0 0 5px rgba(242, 200, 180, 0.42);
-        transition:
-          background var(--state) var(--ease),
-          color var(--state) var(--ease),
-          box-shadow var(--state) var(--ease);
-      }
-      /* No outline reset and no colour override here: the fill change alone is a
-         2.4:1 focus indicator, so the page-wide :focus-visible ring has to survive
-         this rule, and --surface on coral read 3.42:1 where the resting --on-accent
-         above reads 4.88:1 (2026-09-21). */
-      .signin:hover,
-      .signin:focus-visible {
-        background: var(--accent);
-        box-shadow: 0 0 0 5px rgba(228, 87, 46, 0.22);
       }
       @media (display-mode: standalone) {
         .install-action {
           display: none;
         }
       }
-      @media (max-width: 359px) {
-        .header-actions {
-          gap: 6px;
-        }
-        .signin {
-          padding-inline: 8px;
-        }
-      }
-
-      /* 2 Hero + stage */
-      .stage {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        gap: 40px;
-        padding-top: 40px;
-      }
-      .scene {
-        max-width: var(--measure);
-      }
-      .scene .meta {
-        display: block;
-        margin: 0 0 12px;
-      }
-      h1 {
-        max-width: 14ch;
-        font: 300 clamp(2.75rem, 1.9rem + 3.4vw, 4.5rem) / 1 var(--serif);
-        letter-spacing: -0.02em;
-        margin: 16px 0 20px;
-        text-wrap: balance;
-      }
-      .lead {
-        max-width: var(--measure);
-        font: 400 1.125rem/1.55 var(--sans);
-        color: var(--ink-2);
-        margin: 0 0 32px;
-      }
-      .line {
-        font: 300 1.75rem/1.15 var(--serif);
-        letter-spacing: -0.01em;
-        margin: 0 0 12px;
-        text-wrap: balance;
-      }
-      .scene p.body {
-        margin: 0;
-        color: var(--ink-2);
-      }
-
-      /* CTA: the cutout, the app's own elevation token */
-      .cta {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        min-height: 56px;
-        width: 100%;
-        background: var(--accent);
-        color: var(--on-accent);
-        font: 500 1.0625rem/1 var(--sans);
-        text-decoration: none;
-        border-radius: 10px;
-        box-shadow: 4px 4px 0 0 var(--ink);
-        transition:
-          transform 120ms ease,
-          box-shadow 120ms ease;
-      }
-      .cta:active {
-        transform: translate(2px, 2px);
-        box-shadow: 2px 2px 0 0 var(--ink);
-      }
-      @media (min-width: 600px) {
-        .cta {
-          width: auto;
-          display: inline-flex;
-          padding: 0 40px;
-          white-space: nowrap;
-          flex-shrink: 0;
-        }
-      }
-      .cta-row {
-        display: flex;
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 12px;
-      }
-      @media (min-width: 600px) {
-        .cta-row {
-          flex-direction: row;
-          flex-wrap: wrap;
-          align-items: center;
-          gap: 16px;
-        }
-      }
-      /* second door: same size, quieter surface, no cutout */
-      .cta.secondary {
-        background: var(--surface-2);
-        color: var(--ink);
-        border: 1px solid var(--hairline);
-        box-shadow: none;
-      }
-      .cta.secondary:active {
-        transform: translate(2px, 2px);
-        box-shadow: none;
-      }
-      @media (min-width: 600px) {
-        /* 32px narrower than the primary, so both doors clear the measure on one line */
-        .cta.secondary {
-          padding: 0 24px;
-        }
-      }
-      .cta-note {
-        color: var(--ink-2);
-        font-size: 0.8125rem;
-        margin: 16px 0 0;
-      }
-
-      /* the book column */
-      .book-col {
-        min-width: 0;
-      }
-      .book-wrap {
-        min-width: 0;
-      }
-      .tabs {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
-        margin: 0 0 16px;
-        padding: 0;
-        list-style: none;
-      }
-      .tab {
+      .btn {
         display: inline-flex;
         align-items: center;
-        gap: 8px;
-        min-height: 44px;
-        padding: 0 12px;
-        font: 400 0.6875rem/1 var(--mono);
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        color: var(--ink-2);
+        justify-content: center;
+        min-height: 52px;
+        padding: 0 24px;
         text-decoration: none;
-        border: 1px solid var(--hairline);
-        border-radius: 2px;
-        background: transparent;
         transition:
-          background var(--state) var(--ease),
-          color var(--state) var(--ease);
+          background-color 0.15s,
+          color 0.15s,
+          border-color 0.15s;
       }
-      .tab b {
-        font: 400 0.8125rem/1 var(--serif);
-        letter-spacing: 0;
+      .w {
+        display: inline;
+        padding: 0.04em 0.06em;
+        margin: 0 -0.06em;
+        border-radius: 3px;
+        transition:
+          background-color 0.15s,
+          color 0.15s;
+        line-height: inherit;
       }
-      .tab[aria-selected='true'] {
+      .w.w.sm {
+        --p: min(0.36em, 9px);
+        padding-inline: var(--p);
+        margin-inline: calc(-1 * var(--p));
+        background-clip: content-box;
+      }
+      .w.w.sm.seen {
+        box-shadow: none;
+      }
+      .w.w.sm.seen:not(.on, :hover) {
+        background: linear-gradient(var(--mark), var(--mark)) bottom/100% 0.09em no-repeat
+          content-box;
+      }
+      .run {
+        white-space: nowrap;
+      }
+      .play {
+        display: inline-flex;
+        align-items: center;
+        gap: 12px;
+        min-height: 44px;
+      }
+      .play svg {
+        width: 14px;
+        height: 14px;
+        fill: currentColor;
+      }
+      .play .q,
+      .play[aria-pressed='true'] .p {
+        display: none;
+      }
+      .play[aria-pressed='true'] .q {
+        display: block;
+      }
+      .foot a {
+        display: inline-block;
+        line-height: 44px;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          transition: none !important;
+          scroll-behavior: auto !important;
+        }
+      }
+
+      body {
+        font:
+          400 18px/1.55 Jost,
+          'Century Gothic',
+          Futura,
+          sans-serif;
+      }
+      h1,
+      h2 {
+        font-weight: 500;
+        letter-spacing: -0.025em;
+        line-height: 1.02;
+      }
+      h1 {
+        font-size: clamp(46px, 1.6rem + 4.6vw, 92px);
+        max-width: 9.5ch;
+      }
+      h2 {
+        font-size: clamp(36px, 1.5rem + 2.6vw, 64px);
+      }
+      .btn {
+        border-radius: 6px;
+        font-weight: 500;
+        font-size: 18px;
+      }
+      .go {
+        background: var(--coral);
+        color: var(--on-accent);
+      }
+      .go:hover {
+        background: var(--ink);
+        color: var(--surface);
+      }
+      .alt {
+        border: 1.5px solid currentColor;
+      }
+      .alt:hover {
         background: var(--ink);
         color: var(--surface);
         border-color: var(--ink);
       }
-      /* phone: five tabs share one line, no wrap, no overflow */
-      @media (max-width: 899px) {
-        .tabs {
-          flex-wrap: nowrap;
-        }
-        .tabs li {
-          display: flex;
-          flex: 1 1 0;
-          min-width: 0;
-        }
-        .tab {
-          flex: 1 1 0;
-          justify-content: center;
-          padding: 0 4px;
-        }
-      }
-      @media (max-width: 599px) {
-        .tab b {
-          display: none;
-        }
-      }
-
-      .book {
+      /* day */
+      .day {
         position: relative;
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        background: var(--surface);
-        border: 1px solid var(--hairline);
-        border-radius: 2px;
-        box-shadow: 6px 6px 0 0 var(--peach);
+        min-height: min(100svh, 960px);
+        display: flex;
+        flex-direction: column;
+        background: linear-gradient(var(--canvas), var(--sky) 34%);
+        overflow: hidden;
+        isolation: isolate;
       }
-      .page {
-        min-width: 0;
-        padding: 22px 22px 26px;
-      }
-      .page .meta {
-        display: block;
-        margin: 0 0 14px;
-      }
-      .page.right {
-        border-top: 1px solid var(--hairline);
-      }
-      @media (min-width: 560px) {
-        .book {
-          grid-template-columns: 1fr 1fr;
-        }
-        .book::before {
-          content: '';
-          position: absolute;
-          top: 0;
-          bottom: 0;
-          left: 50%;
-          width: 1px;
-          background: var(--hairline);
-        }
-        .page.right {
-          border-top: 0;
-        }
-      }
-
-      .passage {
-        position: relative;
-        z-index: 0;
-        margin: 0;
-        font: 400 clamp(1.1rem, 1rem + 0.5vw, 1.35rem) / 1.5 var(--serif);
-      }
-      .w {
-        border-radius: 2px;
-        padding: 0 2px;
-        margin: 0 -2px;
-        transition:
-          background var(--state) var(--ease),
-          color var(--state) var(--ease);
-      }
-      .book[data-state='tap'] .w[data-word='adapte'],
-      .book[data-state='speak'] .w[data-word='adapte'] {
-        background: var(--tap);
-      }
-      .book[data-state='listen'] .w {
-        color: var(--quiet);
-      }
-      .book[data-state='listen'] .w.said {
-        color: var(--ink);
-      }
-      .mark {
-        position: relative;
-        white-space: nowrap;
-      }
-      .mark::after {
+      .day::after {
         content: '';
         position: absolute;
-        left: -2px;
-        right: 0;
-        bottom: 1px;
-        height: 0.55em;
-        background: var(--mark);
         z-index: -1;
-        transform: skew(-6deg);
+        inset: auto 0 0;
+        height: min(82%, 48vw);
+        min-height: 560px;
+        background: url(/landing/day.webp) right bottom/auto 100%;
+        -webkit-mask: linear-gradient(transparent, #000 18%);
+        mask: linear-gradient(transparent, #000 18%);
       }
-
-      /* panes: stacked by default (no JavaScript), one per state once .js is set */
-      .pane + .pane {
-        margin-top: 24px;
-        padding-top: 20px;
-        border-top: 1px solid var(--hairline);
-      }
-      .js .pane {
-        display: none;
-        margin-top: 0;
-        padding-top: 0;
-        border-top: 0;
-      }
-      .js .book[data-state='read'] .pane.read,
-      .js .book[data-state='tap'] .pane.tap,
-      .js .book[data-state='listen'] .pane.listen,
-      .js .book[data-state='speak'] .pane.speak,
-      .js .book[data-state='power'] .pane.power {
-        display: block;
-      }
-
-      .your-book {
-        margin: 0;
-        font: 300 2rem/1.05 var(--serif);
-        letter-spacing: -0.02em;
-      }
-      .your-book small {
-        display: block;
-        margin-top: 10px;
-        font: 400 0.875rem/1.5 var(--sans);
-        color: var(--ink-2);
-        letter-spacing: 0;
-      }
-
-      .gloss {
-        padding: 12px 14px;
-        border: 1px solid var(--hairline);
-        border-radius: 10px;
-        background: var(--canvas);
-      }
-      .gloss .word {
-        margin: 0;
-        font: 400 1.5rem/1.1 var(--serif);
-      }
-      .gloss .def {
-        margin: 4px 0 0;
-        color: var(--ink-2);
-      }
-      .chip {
-        display: inline-block;
-        margin-top: 10px;
-        padding: 6px 12px;
-        font-size: 0.8125rem;
-        border-radius: 9999px;
-        background: var(--surface-2);
-      }
-
-      .transport {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-      }
-      .ring {
-        flex: none;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 44px;
-        height: 44px;
-        padding: 0;
-        margin: 0;
-        background: transparent;
-        border: 2px solid var(--accent);
-        border-radius: 9999px;
-        cursor: pointer;
-        font: inherit;
-        color: inherit;
-      }
-      .ring svg {
-        width: 14px;
-        height: 14px;
-        fill: var(--ink);
-      }
-      .ring .i-play {
-        margin-left: 2px;
-      }
-      .ring .i-pause,
-      .ring[aria-pressed='true'] .i-play {
-        display: none;
-      }
-      .ring[aria-pressed='true'] .i-pause {
-        display: block;
-      }
-      .track {
-        position: relative;
-        flex: 1;
-        height: 3px;
-        background: var(--surface-2);
-        border-radius: 2px;
-      }
-      .track::after {
-        content: '';
-        position: absolute;
-        left: 0;
-        top: 0;
-        bottom: 0;
-        width: var(--fill, 38%);
-        background: var(--ink);
-        border-radius: 2px;
-      }
-      .readout {
-        font-feature-settings: 'tnum';
-        white-space: nowrap;
-      }
-
-      .talk {
-        display: grid;
-        gap: 12px;
-      }
-      .talk .turn {
-        display: grid;
-        grid-template-columns: 3.4rem minmax(0, 1fr);
-        gap: 8px;
-        align-items: baseline;
-      }
-      .talk .say {
-        margin: 0;
-        font: 400 1.05rem/1.4 var(--serif);
-      }
-      .talk .state {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        margin-top: 4px;
-      }
-      .talk .dot {
-        width: 8px;
-        height: 8px;
-        border-radius: 9999px;
-        background: var(--ink);
-      }
-
-      .power {
-        margin: 0;
-        padding: 0;
-        border: 0;
-        display: grid;
-      }
-      .power legend {
-        padding: 0;
-      }
-      .power label {
-        position: relative;
-        display: grid;
-        grid-template-columns: 18px minmax(0, 1fr);
-        gap: 12px;
-        align-items: center;
-        min-height: 44px;
-        padding: 4px 0;
-        border-bottom: 1px solid var(--hairline);
-        cursor: pointer;
-        font: 500 0.9375rem/1.4 var(--sans);
-      }
-      .power label:last-child {
-        border-bottom: 0;
-      }
-      .power input {
-        position: absolute;
-        inset: 0;
+      .day .wrap {
         width: 100%;
-        height: 100%;
-        margin: 0;
-        opacity: 0;
-        cursor: pointer;
       }
-      .power .ind {
-        width: 18px;
-        height: 18px;
-        border: 1.5px solid var(--ink);
-        border-radius: 9999px;
-        position: relative;
+      .day .copy {
+        padding-block: clamp(20px, 5vh, 56px) 300px;
       }
-      .power input:checked + .ind::after {
-        content: '';
-        position: absolute;
-        inset: 3px;
-        border-radius: 9999px;
-        background: var(--ink);
+      .day .lead {
+        max-width: 31ch;
+        margin: 22px 0 28px;
+        font-size: 21px;
+        line-height: 1.45;
       }
-      .power input:focus-visible + .ind {
-        outline: 1.5px solid var(--ink);
-        outline-offset: 3px;
-      }
-
-      .footnote {
-        margin: 22px 0 0;
-        max-width: 38rem;
-        color: var(--ink-2);
-        font-size: 0.875rem;
-      }
-      .footnote p {
-        margin: 0 0 10px;
-      }
-      .footnote b {
-        color: var(--ink);
-        font-weight: 500;
-      }
-      .js .footnote p {
-        display: none;
-      }
-      .js .footnote p.on {
-        display: block;
-      }
-
-      /* 1240px and up: two columns, the book sticky. The split waits until both
-         doors fit beside the book on one line; below it the page keeps the
-         single column with the tab strip. */
-      @media (min-width: 1240px) {
-        .stage {
-          grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
-          gap: 0 56px;
-          padding-top: 48px;
-        }
-        .scene {
-          grid-column: 1;
-          min-height: 56vh;
-          display: flex;
-          flex-direction: column;
-          justify-content: center;
-          padding: 24px 0;
-        }
-        .scene.first {
-          justify-content: flex-start;
-          padding-top: 0;
-        }
-        .book-col {
-          grid-column: 2;
-          grid-row: 1 / span 5;
-        }
-        .book-wrap {
-          position: sticky;
-          top: 72px;
-        }
-        .tabs {
-          display: none;
-        }
-        /* The copy column is 488px here; at 15px type with these paddings the two
-           doors measure about 465px together, so they hold one line. */
-        .cta-row {
-          flex-wrap: nowrap;
-          gap: 12px;
-        }
-        .cta {
-          font-size: 0.9375rem;
-          padding: 0 28px;
-        }
-        .cta.secondary {
-          padding: 0 20px;
-        }
-      }
-
-      /* 3 See it working */
-      .film {
-        margin: 0 0 40px;
-      }
-      .shots {
-        display: grid;
-        grid-template-columns: 1fr;
-        gap: 40px;
-      }
-      @media (min-width: 700px) {
-        .shots {
-          grid-template-columns: 1fr 1fr;
-          gap: 24px;
-        }
-      }
-      .shot figure {
-        margin: 0;
-      }
-      .shot img,
-      .film video {
-        display: block;
-        width: 100%;
-        height: auto;
-        border-radius: 2px;
-        border: 1px solid var(--hairline);
-        box-shadow: 6px 6px 0 0 var(--peach);
-      }
-      /* preload="none" fetches no metadata, so the box takes its shape from here. */
-      .film video {
-        aspect-ratio: 16 / 9;
-      }
-      .shot figcaption,
-      .film figcaption {
-        margin-top: 14px;
-        font: 400 0.9375rem/1.5 var(--sans);
-        color: var(--ink-2);
-      }
-
-      /* 4 Install */
-      .install {
-        display: grid;
-        grid-template-columns: 1fr;
-        gap: 32px;
-        border-top: 1px solid var(--hairline);
-        padding-top: 32px;
-      }
-      @media (min-width: 600px) {
-        .install {
-          grid-template-columns: 160px minmax(0, 1fr);
-          gap: 48px;
-        }
-      }
-      .cover {
-        width: 160px;
-        max-width: 100%;
-      }
-      /* The tile that actually lands on the home screen, at the size iOS draws it. */
-      .cover .tile {
-        display: block;
-        width: 120px;
-        height: 120px;
-        border-radius: 22.37%;
-        /* The tile is the same paper as this page, so a hairline gives it an edge. */
-        box-shadow: 0 0 0 1px var(--hairline);
-      }
-      .cover svg {
-        display: block;
-        width: 100%;
-        height: auto;
-        border-radius: 2px;
-      }
-      .steps {
-        counter-reset: s;
-        margin: 0;
-        padding: 0;
-        list-style: none;
-        max-width: var(--measure);
-      }
-      .steps li {
-        counter-increment: s;
-        display: grid;
-        grid-template-columns: 2.5rem 1fr;
-        gap: 6px 20px;
-        padding: 14px 0;
-        border-bottom: 1px solid var(--hairline);
-        color: var(--ink-2);
-      }
-      .steps li:first-child {
-        padding-top: 0;
-      }
-      .steps li::before {
-        content: counter(s);
-        font: 300 1.375rem/1.2 var(--serif);
-        color: var(--ink-2);
-      }
-      .install-caption {
-        margin: 16px 0 0;
-        color: var(--ink-2);
-        font-size: 0.8125rem;
-      }
-
-      /* 5 Footer */
-      footer {
-        padding: var(--section) 0 48px;
-      }
-      footer nav {
+      .acts {
         display: flex;
         flex-wrap: wrap;
-        gap: 0 24px;
-        padding-top: 4px;
-        border-top: 1px solid var(--hairline);
+        gap: 12px;
       }
-      footer p {
+      /* page one of the story */
+      .story {
+        padding-block: clamp(72px, 10vw, 144px);
+      }
+      .spread {
+        display: grid;
+        grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+        gap: 40px clamp(40px, 7vw, 120px);
+      }
+      .spread h2,
+      .spread h3 {
+        grid-column: 1/-1;
+        max-width: 15ch;
+      }
+      .book {
+        font-size: 17px;
         color: var(--ink-2);
-        font-size: 0.8125rem;
-        margin: 20px 0 0;
-        max-width: var(--measure);
+        margin-bottom: 18px;
       }
-
-      @media (prefers-reduced-motion: reduce) {
-        * {
-          transition: none !important;
+      .text {
+        font:
+          400 clamp(23px, 1rem + 1.25vw, 34px)/1.62 Literata,
+          Georgia,
+          serif;
+        letter-spacing: -0.005em;
+      }
+      .text .w:hover {
+        background: var(--peach);
+      }
+      .text .w.on {
+        background: var(--mark);
+      }
+      .text .w.seen {
+        box-shadow: inset 0 -0.09em var(--mark);
+      }
+      .text.playing,
+      .text.playing .w {
+        color: #9b8f82;
+      }
+      .text.playing .run:has(.said) {
+        color: var(--ink);
+      }
+      .text.playing .w.said {
+        color: var(--ink);
+      }
+      .play {
+        margin-top: 28px;
+        font-weight: 500;
+      }
+      .play svg {
+        box-sizing: content-box;
+        padding: 15px;
+        border-radius: 50%;
+        background: var(--coral);
+        color: var(--on-accent);
+      }
+      .gloss {
+        align-self: start;
+        position: sticky;
+        top: 15vh;
+        padding-top: 44px;
+      }
+      .gloss .fr {
+        font:
+          500 clamp(34px, 3.4vw, 50px)/1.1 Literata,
+          Georgia,
+          serif;
+        letter-spacing: -0.02em;
+      }
+      .gloss .en {
+        font-size: 26px;
+        margin-top: 6px;
+      }
+      .gloss .gr,
+      .gloss .se {
+        color: var(--ink-2);
+        font-size: 17px;
+      }
+      .gloss .se {
+        margin-top: 20px;
+        max-width: 32ch;
+      }
+      /* shelf */
+      .shelf {
+        padding-bottom: clamp(88px, 11vw, 170px);
+      }
+      .shelf .intro {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: end;
+        gap: 16px 48px;
+        margin-bottom: 32px;
+      }
+      .shelf p {
+        max-width: 36ch;
+      }
+      .row {
+        display: flex;
+        gap: 18px;
+        overflow-x: auto;
+        scroll-snap-type: x proximity;
+        scroll-padding-inline: var(--edge);
+        padding: 18px var(--edge) 20px;
+        overflow-y: hidden;
+        scrollbar-width: thin;
+        scrollbar-color: #b5ab9f transparent;
+      }
+      .cv {
+        flex: 0 0 clamp(168px, 17vw, 236px);
+        scroll-snap-align: start;
+        position: relative;
+        aspect-ratio: 2/3;
+        border-radius: 3px;
+        overflow: hidden;
+        background: #e6cca7;
+        color: var(--ink);
+        text-align: left;
+        transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+      }
+      .cv:hover {
+        transform: translateY(-5px);
+      }
+      .cv[aria-pressed='true'] {
+        transform: translateY(-14px);
+      }
+      .cv:focus-visible {
+        outline-offset: -5px;
+      }
+      .cv img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+      .cv .cap {
+        position: absolute;
+        inset: 68% 0 0;
+        padding: 0 9% 7%;
+        display: flex;
+        flex-direction: column;
+      }
+      .cv b {
+        font-weight: 500;
+        font-size: clamp(16px, 1.35vw, 20px);
+        line-height: 1.14;
+        letter-spacing: -0.01em;
+      }
+      .cv .meta {
+        margin-top: auto;
+        display: flex;
+        justify-content: space-between;
+        font-size: 14px;
+        line-height: 1.2;
+      }
+      .opened {
+        padding-top: 36px;
+      }
+      .opened {
+        row-gap: 20px;
+      }
+      .spread > .head {
+        grid-column: 1/-1;
+        order: 0;
+      }
+      .opened .book {
+        margin: 0;
+      }
+      .opened .gloss {
+        padding-top: 0;
+      }
+      .opened h3 {
+        font-size: clamp(28px, 1.2rem + 1.4vw, 42px);
+        letter-spacing: -0.02em;
+        line-height: 1.08;
+        max-width: 24ch;
+        margin-bottom: 4px;
+      }
+      .opened .text {
+        min-height: 3.2em;
+      }
+      .after {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px 32px;
+        margin-top: 28px;
+      }
+      .after .play {
+        margin: 0;
+      }
+      .after a {
+        line-height: 44px;
+        font-weight: 500;
+      }
+      /* night */
+      .night {
+        position: relative;
+        background: var(--teal);
+        color: var(--surface);
+        isolation: isolate;
+      }
+      .ridge {
+        position: absolute;
+        left: 0;
+        bottom: calc(100% - 1px);
+        width: 100%;
+        height: clamp(40px, 8vw, 120px);
+        fill: var(--teal);
+      }
+      .sky {
+        position: relative;
+        min-height: min(56vw, 900px);
+        display: flex;
+        padding-block: clamp(56px, 7vw, 110px) clamp(180px, 17vw, 280px);
+      }
+      .sky::after {
+        content: '';
+        position: absolute;
+        z-index: -1;
+        inset: auto 0 0;
+        height: max(33.4vw, 420px);
+        background: url(/landing/night.webp) left bottom/auto 100%;
+        -webkit-mask: linear-gradient(transparent, #000 22%);
+        mask: linear-gradient(transparent, #000 22%);
+      }
+      .sky .wrap {
+        width: 100%;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+        gap: 40px clamp(40px, 6vw, 96px);
+      }
+      .sky h2 {
+        max-width: 10ch;
+      }
+      .sky .sub {
+        margin-top: 18px;
+        max-width: 32ch;
+      }
+      .talk {
+        display: grid;
+        gap: 22px;
+        align-content: start;
+      }
+      .talk p {
+        font:
+          400 clamp(21px, 1rem + 0.8vw, 28px)/1.4 Literata,
+          Georgia,
+          serif;
+      }
+      .talk .you {
+        color: var(--mark);
+        padding-left: clamp(28px, 5vw, 80px);
+      }
+      .talk small {
+        display: block;
+        font:
+          400 16px/1.5 Jost,
+          sans-serif;
+        color: #d9d3c5;
+      }
+      .dark {
+        background: var(--ink);
+        color: var(--surface);
+      }
+      .pay {
+        padding-block: clamp(72px, 9vw, 130px);
+      }
+      .pay .wrap {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 56px clamp(40px, 7vw, 120px);
+      }
+      .pay h2 {
+        margin-bottom: 18px;
+      }
+      .pay p {
+        max-width: 40ch;
+      }
+      .pay .btn {
+        margin-top: 26px;
+      }
+      .pay .go:hover {
+        background: var(--surface);
+        color: var(--ink);
+      }
+      .pay .alt:hover {
+        background: var(--surface);
+        color: var(--ink);
+        border-color: var(--surface);
+      }
+      .ways {
+        grid-column: 1/-1;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 28px clamp(28px, 4vw, 64px);
+      }
+      .ways h3 {
+        font-size: 22px;
+        line-height: 1.2;
+        margin-bottom: 6px;
+      }
+      .ways p {
+        color: #cfc8bb;
+        font-size: 17px;
+      }
+      .lede {
+        grid-column: 1/-1;
+        font-size: 22px;
+        line-height: 1.35;
+        margin-bottom: -28px;
+      }
+      .film .wrap {
+        display: grid;
+        gap: 16px;
+      }
+      .film video {
+        width: 100%;
+        aspect-ratio: 16/9;
+        border-radius: 6px;
+      }
+      .inst {
+        padding-block: clamp(72px, 9vw, 130px);
+      }
+      .inst .wrap {
+        display: grid;
+        grid-template-columns: 104px minmax(0, 1fr) minmax(0, 1.3fr);
+        gap: 28px 36px;
+        align-items: start;
+      }
+      .inst img {
+        width: 104px;
+        border-radius: 23px;
+      }
+      .inst h2 {
+        font-size: 36px;
+      }
+      .inst ol {
+        counter-reset: s;
+        display: grid;
+        gap: 10px;
+      }
+      .inst .note {
+        margin-top: 14px;
+        color: #cfc8bb;
+      }
+      .inst li {
+        counter-increment: s;
+        padding-left: 28px;
+        position: relative;
+      }
+      .inst li::before {
+        content: counter(s);
+        position: absolute;
+        left: 0;
+        color: var(--mark);
+      }
+      .foot {
+        padding: 28px 0 56px;
+        font-size: 16px;
+        color: #cfc8bb;
+      }
+      .foot nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 28px;
+        margin-bottom: 12px;
+        color: var(--surface);
+      }
+      .foot p {
+        max-width: 62ch;
+      }
+      @media (max-width: 350px) {
+        .top nav {
+          gap: 12px;
+          font-size: 15px;
         }
-        html {
-          scroll-behavior: auto;
+      }
+      @media (max-width: 820px) {
+        body {
+          font-size: 17px;
         }
-        .tabs {
-          display: flex;
+        .day .lead {
+          font-size: 19px;
+          margin: 16px 0 22px;
+        }
+        .day {
+          min-height: 0;
+        }
+        .day::after {
+          height: 300px;
+          min-height: 0;
+          background-size: auto 100%;
+          background-position: 100% 100%;
+        }
+        .day .copy {
+          padding-bottom: 270px;
+        }
+        .acts .btn {
+          width: 100%;
+        }
+        .spread,
+        .sky .wrap,
+        .pay .wrap,
+        .ways {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .gloss {
+          order: 1;
+          top: 0;
+          z-index: 1;
+          align-self: auto;
+          padding: 12px var(--gut) 14px;
+          margin-inline: calc(var(--gut) * -1);
+          background: var(--surface);
+          border-block: 1px solid #221e1b26;
+        }
+        .spread {
+          gap: 24px;
+        }
+        .spread > div:not(.head) {
+          order: 2;
+        }
+        .opened .gloss {
+          padding: 12px var(--gut) 14px;
+        }
+        .gloss .fr {
+          font-size: 26px;
+        }
+        .gloss .en {
+          font-size: 19px;
+          margin: 0;
+        }
+        .gloss .se {
+          display: none;
+        }
+        .gloss .gr {
+          font-size: 15px;
+        }
+        .sky {
+          padding-bottom: 300px;
+        }
+        .sky::after {
+          height: 300px;
+        }
+        .lede {
+          margin-bottom: -20px;
+        }
+        .inst .wrap {
+          grid-template-columns: 72px minmax(0, 1fr);
+          align-items: center;
+        }
+        .inst img {
+          width: 72px;
+          border-radius: 16px;
+        }
+        .inst .how {
+          grid-column: 1/-1;
         }
       }
     </style>
   </head>
   <body>
-    <header>
-      <div class="col">
-        <a class="wordmark" href="/">Sotto</a>
-        <div class="header-actions">
-          <a class="signin" href="https://app.readsotto.app/account">Sign in</a>
-          <a class="install-action" href="#install" aria-label="Add to Home Screen">Add app</a>
+    <div class="day">
+      <header>
+        <div class="wrap top">
+          <a class="wordmark" href="/">Sotto</a>
+          <nav>
+            <a class="signin" href="https://app.readsotto.app/account">Sign in</a
+            ><a class="install-action" href="#install">Add to phone</a>
+          </nav>
+        </div>
+      </header>
+      <div class="wrap copy">
+        <h1>Read a page. Then talk about it.</h1>
+        <p class="lead">
+          A short book rewritten to your level, and a voice tutor that read the same page.
+        </p>
+        <div class="acts">
+          <a
+            class="btn go"
+            href="https://app.readsotto.app/account?intent=start&amp;returnTo=%2Fpaywall"
+            >Try the tutor free for 3 days</a
+          ><a class="btn alt" href="/start">Read free, no account</a>
         </div>
       </div>
-    </header>
-
+    </div>
     <main>
-      <section id="read" class="hero">
-        <div class="col stage">
-          <div class="scene first" id="scene-read" data-scene="read">
-            <p class="meta">A free graded reader</p>
-            <h1>Read a page. Then talk about it.</h1>
-            <p class="lead">
-              A short book rewritten to your level. Tap any word, hear it read, then say what you
-              think out loud to a tutor that read the same page.
-            </p>
-            <div class="cta-row">
+      <section class="story">
+        <div class="wrap spread" id="story">
+          <h2>Tap any word you don’t know</h2>
+          <div>
+            <p class="book">La Chèvre de M. Seguin, by Alphonse Daudet. Level A2.</p>
+            <div class="text" lang="fr">
+              M. Seguin habitait dans une petite maison blanche, au bord d’un charmant village de
+              Provence. M. Seguin n’avait jamais eu de chance avec ses chèvres. Il en avait perdu
+              six, toutes mangées par le loup de la montagne. Un jour, il a acheté une septième
+              chèvre, toute jeune et très jolie. Il l’a appelée Blanquette, à cause de sa belle
+              fourrure blanche.
+            </div>
+            <button class="play" type="button" hidden>
+              <span class="lbl">Hear it read aloud</span>
+            </button>
+          </div>
+          <aside class="gloss" aria-live="polite">
+            <p class="fr" lang="fr">chèvre</p>
+            <p class="en">goat</p>
+            <p class="gr">noun · fem. sing.</p>
+            <p class="se">One day, he bought a seventh goat, very young and very pretty.</p>
+          </aside>
+        </div>
+      </section>
+      <section class="shelf">
+        <div class="wrap intro">
+          <h2>39 stories on the shelf</h2>
+          <p>
+            From first words (A0) to classics at C1, in French, Spanish, English, Italian,
+            Portuguese, Catalan, Romanian and Chinese. Pick one to open it.
+          </p>
+        </div>
+        <div
+          class="row"
+          id="row"
+          role="group"
+          aria-label="The shelf, easiest first. Arrow keys move along it."
+        ></div>
+        <div class="wrap spread opened" id="opened" hidden>
+          <div class="head">
+            <h3 class="title"></h3>
+            <p class="book"></p>
+          </div>
+          <div>
+            <div class="text"></div>
+            <div class="after">
+              <button class="play" type="button" hidden>
+                <span class="lbl">Hear it read aloud</span></button
+              ><a class="more" href="/start">Keep reading, free</a>
+            </div>
+          </div>
+          <aside class="gloss" aria-live="polite">
+            <p class="fr"></p>
+            <p class="en"></p>
+            <p class="gr"></p>
+            <p class="se"></p>
+          </aside>
+        </div>
+      </section>
+      <section class="night">
+        <svg class="ridge" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true">
+          <path
+            d="M0 120V74l120-30 96 26 170-52 130 48 84-18 180 40 150-62 120 36 90-20 140 44 160-34v68z"
+          />
+        </svg>
+        <div class="sky">
+          <div class="wrap">
+            <div>
+              <h2>Then talk it over</h2>
+              <p class="sub">
+                The tutor already knows what you read. Say what you think, out loud.
+              </p>
+            </div>
+            <div class="talk" lang="fr">
+              <p>Combien de chèvres M. Seguin <span class="run">a-t-il</span> perdues ?</p>
+              <p class="you">Six. Le loup les a mangées.</p>
+              <p>Et la septième, elle est comment ?</p>
+              <p class="you">Toute jeune et très jolie.</p>
+              <small lang="en">An example, about La Chèvre de M. Seguin.</small>
+            </div>
+          </div>
+        </div>
+      </section>
+      <div class="dark">
+        <section class="pay">
+          <div class="wrap">
+            <div>
+              <h2>Reading is free</h2>
+              <p>
+                Every story, the narration, tap to translate and your saved words. Free for good,
+                with no account.
+              </p>
+              <a class="btn alt" href="/start">Read free, no account</a>
+            </div>
+            <div>
+              <h2>The tutor is $9.99 a month</h2>
+              <p>
+                Or $79 a year, after 3 free days. No transcripts or recordings are kept, only
+                minutes used.
+              </p>
               <a
-                class="cta"
+                class="btn go"
                 href="https://app.readsotto.app/account?intent=start&amp;returnTo=%2Fpaywall"
                 >Try the tutor free for 3 days</a
               >
-              <a class="cta secondary" href="/start">Read free, no account</a>
             </div>
-            <p class="cta-note">
-              Reading, listening, and tap-to-translate are free for good. The voice tutor is $9.99 a
-              month or $79 a year after the trial.
-            </p>
-          </div>
-
-          <div class="book-col">
-            <div class="book-wrap">
-              <ul class="tabs" role="tablist" aria-label="Scenes">
-                <li role="presentation">
-                  <a
-                    class="tab"
-                    role="tab"
-                    id="tab-read"
-                    href="#scene-read"
-                    aria-controls="book"
-                    data-state="read"
-                    aria-selected="true"
-                    ><b>01</b> Read</a
-                  >
-                </li>
-                <li role="presentation">
-                  <a
-                    class="tab"
-                    role="tab"
-                    id="tab-tap"
-                    href="#scene-tap"
-                    aria-controls="book"
-                    data-state="tap"
-                    aria-selected="false"
-                    ><b>02</b> Tap</a
-                  >
-                </li>
-                <li role="presentation">
-                  <a
-                    class="tab"
-                    role="tab"
-                    id="tab-listen"
-                    href="#scene-listen"
-                    aria-controls="book"
-                    data-state="listen"
-                    aria-selected="false"
-                    ><b>03</b> Listen</a
-                  >
-                </li>
-                <li role="presentation">
-                  <a
-                    class="tab"
-                    role="tab"
-                    id="tab-speak"
-                    href="#scene-speak"
-                    aria-controls="book"
-                    data-state="speak"
-                    aria-selected="false"
-                    ><b>04</b> Speak</a
-                  >
-                </li>
-                <li role="presentation">
-                  <a
-                    class="tab"
-                    role="tab"
-                    id="tab-power"
-                    href="#scene-power"
-                    aria-controls="book"
-                    data-state="power"
-                    aria-selected="false"
-                    ><b>05</b> Power</a
-                  >
-                </li>
-              </ul>
-
-              <div
-                class="book"
-                id="book"
-                data-state="read"
-                role="tabpanel"
-                aria-labelledby="tab-read"
-              >
-                <div class="page left">
-                  <span class="meta">Chapitre un · Français · A2</span>
-                  <p class="passage" id="passage" lang="fr">
-                    <span class="w">Sotto</span> <span class="w">est</span>
-                    <span class="w">un</span> <span class="w">livre</span>
-                    <span class="w">gratuit</span> <span class="w">et</span>
-                    <span class="w" data-word="adapte">adapté</span>. <span class="w">Vous</span>
-                    <span class="w">choisissez</span> <span class="w">une</span>
-                    <span class="w">langue</span> <span class="w">et</span>
-                    <span class="w">un</span> <span class="w mark">niveau</span>,
-                    <span class="w">puis</span> <span class="w">vous</span>
-                    <span class="w">lisez</span>. <span class="w">Touchez</span>
-                    <span class="w">un</span> <span class="w">mot</span> <span class="w">pour</span>
-                    <span class="w">le</span> <span class="w">traduire</span>.
-                  </p>
-                </div>
-                <div class="page right">
-                  <div class="pane read">
-                    <span class="meta">Your book</span>
-                    <p class="your-book">
-                      Sotto
-                      <small
-                        >Pick a language and a level. The book is rewritten to fit. Books are
-                        machine-adapted drafts and their levels are estimates.</small
-                      >
-                    </p>
-                  </div>
-                  <div class="pane tap">
-                    <span class="meta">Tapped word</span>
-                    <div class="gloss">
-                      <p class="word" lang="fr">adapté</p>
-                      <p class="def">graded: rewritten at your level</p>
-                      <span class="chip">Save for later</span>
-                    </div>
-                  </div>
-                  <div class="pane listen">
-                    <span class="meta">Narration</span>
-                    <audio
-                      id="narration"
-                      preload="none"
-                      src="data:audio/mpeg;base64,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VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMu//NExPQZMxHgAAhGADEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMu//NExOIOmAWIAAjGADEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMu//NExKwAAANIAAAAADEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMu//NExKwAAANIAAAAADEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMu//NExKwAAANIAAAAADEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMu//NExKwAAANIAAAAADEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMu//NExKwAAANIAAAAADEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMu//NExKwAAANIAAAAADEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMu//NExKwAAANIAAAAADEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMu//NExKwAAANIAAAAADEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMu//NExKwAAANIAAAAADEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMu//NExKwAAANIAAAAADEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMu//NExKwAAANIAAAAADEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMu//NExKwAAANIAAAAADEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMu//NExKwAAANIAAAAADEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMu//NExKwAAANIAAAAADEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMu//NExKwAAANIAAAAADEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVZJxqSIcY//NExKwAAANIAAAAAEyADpkbSaGRiTaaaOWyspjCxCOgNhI4wsWjysQ6I8sIy///NlMjJ0cy5YRkRo8VhhxxhaPKZEaWKZGaPKxGhcsIy/8j/+srDDjCRxhYh0vysrDD//NExKwAAANIAAAAAIww4w5LLKowORU/YODDQBSxyIcnIbh8Ij+AQAECCZPYLAYDT32nZ5OjCCZhAABgkijbXR71xWj20DC6PYRX1dvzRzUQIG/c980e6oxi5PqiAnb9//NExKwAAANIAAAAAOwufXRzqJGK3qI5KMQhngjb8IQUQMVk9UIBQSMI9UQQUQMeGWjFaNvanqgoFBJi7a4rJ9hC0ekYBwTJ980aOJGKyeSBBi4oxJHHqgRmqbxOVJpd//NExP8YkuUoAjBGVY6VJXjMRvWubtZW6uXd4Z27PbneiAYJwoUHCCZGcM3UxIAujinkF2vE84KQORigwgcFKWlsgTsW5AgoevVqRXQhgGobeb5FpTpsbKYpDGuFUQFK//NExO8kyv3wAMGSWRx6ofLVQeTykx0iDHc+LViCUNYRqdInIR0GHXrnz0pRvMTC/9x3HMYIjO1D/rTh3mkcgTcuEAJwDVPAApIGzR+MgTZuRMAyCB0UYGCGAKS/qtg2//NExK4doxoY81gYAeCYBcwSyX/2FLjGDIBYwAoAI//6zc3DlBXx7FzkSC0QLGv+pkNtgMgOElAyAQPlC6sLgBBg55If///0zpFzdN7//////QasvjgMyfKi0xcCJvXA//NExIoiGypgAZugADACjY3UkCtxsE3955ZQAiNcrNyQTI2MieZ+m8a/J5q/JYvPykTY4PA0BYdjgUoHkyIJxsJdOdSRVdFv83fwlMwwi3jf/rlI+/lJzimsxE4j77u+//NExFQh4xqk19hAA285p///vieb/199El7qv+Jmy+Ugw+hQgURzj2okF4C4kCMHABA9Hg3IsHxKJQfDs8hy3XUiNMCs2ngANfbYCiVEOAd4DOpawShAooGrekDid+QX//NExB8R6Yq+PnoEyENkGM1i6NND6klG0bykWuQiq+6GMFBueT/R/6qUKwZHRJF7AoZF3+hagAAbmogRvPWYJ6v3m4NTCbPl6TqYMC1adMZ+qakhlFF+a1tlT/S+U6dk//NExCocGpqllsGHCCPcsTc9MZEUQgsyLZibCMqKZ6CAKWwoc8sRvX3wRzPKmimGDvhDU+f9N0eIGkK5U8IIQktzL84nv8Sz6f88nxGpLtLb220VEhRUHlA/imyanOui//NExAwUGOqkoomGNEWix8wBoqGewVgupIpxSgnkkRFr22PqGIFRINcfFgUCeZJmBW0wYOh0qnYFF3n8kWaK9iUZdUPp3DhCbcGUR7E1gRzCimK7Y3E3LGlBv2gh0xlO//NExA4VyVrCXnmGNBQIM5lWQnghhhivBWNVhaM5BB3pKUkKn5kU4fSHK1PXMyx2fykKBzpwDID4XLhdEXigOVs8os7eeZRn6e8pSKsBx1SGBNTXnhFVi08tklkkjcFd//NExAkSWMrqXnhHBkPB/D/Aa4DWkhslOOA/1CxHRRuKoSERuCtp43WaHvw6U20FGkxJoM4SChIJHluJI3MvX+ZUt329lf7Vf/Tb//KqYHHEAVmjUJzDv2kBCRTJbuqq//NExBISCY7C+sMEiE2OFZw78B2Bj89aEoZsU4wIQuBCauYMQrKJOkrU5WTmnfTJRU9/u3/IHI9mtX////VFrjyHC9UgAJAZoyjScGQ9WQCZzedmJSkAweIXZ8m/uJCy//NExBwSEH623g4YDFMm1rGbgxaDYJEVhysNaBgQaynRFj3E6tK1CV/r0aqErR/9kWYGg5/YqjzjlWAY425I3IwB83El8pS+ucZjn/lNmVj3hm2kRx5jJUNnH+XG4+4A//NExCYQagr2XhhFNyHr+zY8BjGOtr5CZ+sgd+HDDIGbJf/HegZSPSIIAIJGkTixP///y88zv3f/8wLPSsqLcBEJQxV7ZsuRo6OlMv7Dh0/f/Mowd3vXW9gYhFi5Yhq5//NExDcR+pLVlAhGvIQzUGAhjFCTQ0DrDLEWS/qTl9u/uJVeykRpdqCg6SLmaMFYANirAbMl0jE79yMI9Fh0Ihw8pQ48lSjAtFwYh0BpDgcUt5YtYBljJVVn9NkjqFn5//NExEISWKrjGjJGIOrqaMk/Xt3qZoZ3tjn1oqCZcPvgYG3KkaOjIJkCCmcYyDCEGd4gQR2LrVqGAGLNGqIuMCzTR1ApU08JiJN3lTgDZPxj3rd6Vs+S/ldM8Fjyf3aq//NExEsSoLry9kpGTttZ5G5bHYGBYxqz7sIyGhgKhCUSwJHDOM6LZUM1espAbuskMBYMbA6gqBhEFBx4qCiSoQWdqaAAbOVD3dqyM61hYVR/fb//+klVuoggTPcdLgAg//NExFMSSJryXsMGTnV2oU1V/UJZo54k7r7xbmEEGr02HuGkO42vhcBwsJZ9ApmVi5O+4PmpcpEBy5ZeIAcfVIHwswnAiAHgMLDVkgroLhYv0uevgEofz7DDwRkHui2///NExFwRoLa1cGaSNMEiKFHZl2XEpoOq3Srt7S1xbxDkdSYughIabulmAyEdO8y3mPGex2BNnXgRLvvlpaOZ//2+M3ffP/pxhIgQN1T0Z5bIh4YtwHmR7j7vPK4Mso/7//NExGgcMhK5dsPMmmTT/0xIsMnEoaAGYYxko/oBbP8hKDb/0YYE8L5h1kITGv7YwA0903WPWnoDmks1aQgbFq96N91GF509WjSG6IXzCnozl9fYxs3r5jOhtNVQ0Ihr//NExEoXuhLOXnsEmDM20tBhM7PydXycvus3m3B0CtKKOMhA0albqo+ccTg/ixMNpyCnS4Rs429+sPn2//Wm9f+UpeIlAYWotUMzTGN28po6VFb6p/zVJ929NV33U/z2//NExD4b8xa5nnlTHVQiurtRDBpXVVnuWkODZ8kYIGWsRptOXC4ILySQL9LoIoItTYUiTpo8bxNHV6oIIgwyqt/23t1A+iYjAcgEJgOQ4EcVEohi7qMKKRG046rqJeZu//NExCEUAwrqXEAFpz/+6QbMUvMqk3SJMIlb/er///9tdetqqLZJCEZiN7nfO99TnRLdbmIhAYQRIDnWBIeaeHh9vsYH6b9YsKs6bHlD+qsdQRA5hk5oAIIV/etvhmt7//NExCQSKTMLHAYMErv/s0du+/ccgYM32+fH8KogcIQGB8rq+oHzSTA9ckFf/9Wi71VAivv2R7rdySlSVCOpvdVrqjPO72tFoO+acJ6rmjLOhw2B3zRSU7DUJOpVHqg+//NExC4UwZquSMrOwBJqhMzqOkpqj46JfRft/pcmiWHEMM/1X7VaLpbDVQdeLCKo9gRgBaR3yXpMuEAq9A1DZtFOHMPKJm79RG3AoDsTuAAAakyWWQc7i48VX4sVX4Wq//NExC4SmObPHlPQSHcgqMCIK+VBp/T9kAh1s8UoJ/j2W//6RfbWOTNKAa8VoZAaiPHoF0SauGwkLKlY0SKzbcoU4sylOONah1crmoy1sT9ecRs//VlQiV7//9ns9q+q//NExDYYUtrCdgPKEboKHJZp1c8a7KYUPvzvcQDhFOIBwoEFJ8jMqnF9BNKnW5FiAoAEY8r4F9aqdoaGeJh7brrMOpmGSwXuLml1zz8nsnafG9Dvdd84lnqsXtXPnL8I//NExCcaixsPHmBNN4UzCZr8ikL+vlcRuGQSMtz3f+yVU12iThhwdBJXZ9M13Zl0/UKNgYXeJqo6TqIpkiDHmK/Z3Wm9sqC7k9pU2J1m9MfVZYdm120ts0SU96IOgkGS//NExA8TES7u/EjMflaYeJkV4UPzzZFr9StTQyPWaiLDUoCPFW83L9839tlGmhoyw6gUjXpMMvwiI531tPNt/wI/mj38YLtiVeTVCsypmHhrbdgjqkWExRV9feYLV0cQ//NExBUSQMLPHAMECBRdi30shbmZqaRhB8ytY544cpLYNiAilUe+6SqPHXuaeJEFeWgZbf+x9X4M6xEkIkAmtxt4rainmnu30YInky7gOWLMQJvCFWNfFwGzBCfRykmf//NExB8SWPLXHgmGKFGEEWcp+8wbSFCFKECz2EmLWs8SGIYu5JD/FH0Mo3CZSxzVwF98o10onUp2eqp3iHum0Agx9dIdJ0gbNCx8uhIkodKzvoCNWao1WM2U/0BixYgB//NExCgSUMrbHgpGFInSNHCILCrcKhbUpFy1S7TBBVamKQr4OWf//+tpFSEscuqNp2a35KMSAAV6eUMrMQFMfcMz9NmKT7ac115goEEgn7zUAAi2jjHKdlQj5MAG/9OV//NExDEQwNLW/tMGhAwgQpDDgwH3xAQ//pc/d/w0HUlSAW5GBEIZb5KbCi5paj32NZ0gQQPBu5SEI2R46H9Men0UhuHtKYjkmutQ/ItWiYR6lCfs4WR+31Q/k/b4h3Z///NExEERwaK+9NRKfP////TESYwgjt2h9CA396ukAVM3zI8FeInevRvOL++6EycMYzhJrFfnLeSdx8ThM+pAO2jjDP3b4gZuc3vT1/t2IJtAAm2O/////vasqyGqrLTd//NExE0SYaLCVnnLILY5JKGBHO8iA1fsHgCEhfmRtO1zI3h5b9dMAoxOg8lz9IGo3ncQKb9DWlKgVS+KJN7h9q7fzwoJR5RIu4H/ihMh////VWuERJCUYSppiFqhKXoO//NExFYSQSLqXlmG6g1JPKMbVAzslPrSjq12dxQXnayouv+qNJR29/0353T28zJkbnOpuQRDizmX0YOZmYIIMDQEwQxX2BVAPD807cnKvqYzp4ZYA1VhdoV/6XarwBMs//NExGAVWoKxlIJERbYVpeVY6ei/PNm9wg3UcdrkLsr3zs7T0OyAIVKWIGCy3CNIjGCp+mxEWkDLxz9oq+aYmBpo8CvCRBzgn8Q2qmBW1puXT2yewDWGX5rPyidp+jAt//NExF0SCMbO/AvEDCiAaOYOCg13Vh2CBvVPIarfrcrvPh8GloKXWJAVnQj316lTOLjFM3fsJCU9RsygdLPO2KPf/7v/uLUCgq2MiB/6uiNUHNOjEIPWSdYTzVgEAaXN//NExGcTaRbPHsMKcKFQKXbnYA4TH3XvS0sKF9pWHL1dXvG56yWTb+NytjNIyVKRGRZMyxQHB6HiQyMJmmH26cGki0GRE/vN//2pJ/7gutS5I134sA9q2JpGi30+3q64//NExGwWqSKmJssMeHUfd4R05vAQB5TcxiXRp6ATaKqnUFHTUvb5uxhZRgWk4dGzAmBo8eUSegiObAv///5Foi/qhqRqYTVmtc0t+AHNV7iZVJIsrYKK7tnb6M1aBT1Z//NExGQSESLRtnjK7lWvquqrqH6W0FAEHGTMdEHOoN7StvB7RzzoVrsCZtUAoa8iM0ETqhEPAWL9WTxtZUv/piGTZLFJLdQBWkUQH6O03oahCzjawQB0kVuNfH7YQze9//NExG4TcSbKXsKG6oaxo+TL8dziBflhFXIluYkScyom4mW+X/3h2I6kfisoPWDxighYmKtW4pb/+YoAIBRxwDG3DrQzwAyKu1yqSBDBBnZl1QLgliuaHHQoIvgEgVNb//NExHMTYS66XpPQOkRe/+JtfLx19qQsJxpxQFvKeMwm2enWp5C/DfNeWexhcNmCkU6VFaWQ6NA5GRvhJSM6ICRtJ6goyFo73PNrk9dm1OmLX9x9YnYQrKEAfNLNKDFO//NExHgeWcaJXtPSlPKVADWSXawB+q70GHk5EzKHDImZZ3Z7LDW4qs/bV5RTU9jZj/wlX8eyo/wj4fwULFnMGlXHuwdM73zrFuxs0eYOByHSdl7ssPQ8x/GOQ+OYuK69//NExFEaYZqhlsvYerfCpRT4ZgqiHNoNIIlTwqDyCAa/sZUTSZUhBRuo60LIPm0EB7ZY1ztCVufukh4HhBlCiZM0bgy49Kl1NKZ4vEbP/lOC4/x0BVdvMnPPChtZeqcz//NExDoWuZ6+VnsFBmhzuQUJf7oOyM7NpsZWVARlp0////VhV0IDv6776yAWGEEJaKxG0AazqSsuCuO99dQVUUhZkOBQ6mch8FhKJSwQBGreWHqLbWvfwiSlLn3o4k+x//NExDIXaTayTtILIPduClsAIwWvfZoA0R3nNMyU0V1s47Q5FRQoHaQPh9ZOG8/Nv2fQfd//+y91QYHHBAqDA1FQJQmV27DJCa5jcrgSps2crRaCznpoF/jdVbKX9sqD//NExCcVGYq2NoYEPA89bjadMD9qNaZ1zUQ/M2rf6vy9GeqsB1czak9+UcoBnIZTijX+v////TcNdQqDAAD5UoBALOG9JTS6VxBnU8+XfrKPNCsYxERdTYv6myUMD9hW//NExCUUSVq+PsMK5AAUW8dD0r1liMEzAMfKI/d5S//6ZrLmETtEbxKcWE3CIW3/////9SqjRAzIVWa2QZLa3cIAjVDQU2k/lYVIdmPUM425sYMESm92TKq8i+jE7je0//NExCYUCVrWXmvUPvEVvGYAIJx1AaOWEx9E0X7e/X0TuQh0YagLFoXdI65yyslR///9aniZliqHJIFzXaXCgatXlRGQtzVinWfwNgmqpD+DP4Vj/dplF+kNI9lsvE5+//NExCgSsNLeXnrYcvIIIFKQq4vLgGsEL+oJOcfLiJo4JlKjknqcQJyDn/////+uSQAKfy4YDTMAlg0LzLsYsH4ZCdM0GpRg3UC+7+IW5amgCnUrXfBNcwTXEjGQ2Ufi//NExDASOMqxnpPQNCPXRfb8OlQEDx1yrwcBkwDJpH////6GgJVCYr7d7gAN/DAMM1bMB+qtzjrzvcWMw5180V1/oBGAhU1gOrP0b24wEegkagVAbr9Cgrd+4tQQVW26//NExDoSeOa1n08YA7XsVPJPpYmGhv2x8O2S5vQAAIJAVJO/iDDik957BpMPIZCnA56NBnwMmBV6UFLxJrMhacyWUjtE5NRw0iaZmxw1IqR5LYvlMKokpbGS064moVcD//NExEMfqxZgSZtoAMAU8StFbK3utUChh8B2CAAhBA2/Vd1BcEU7y+rr/v7Oxu9Mvuv7v0vrurdabp/bs3+/+/uvq77sZm6cpW66NttddtNBoNhdQAANt2GKGH+ctVwl//NExBcYWcq+X49YAOMebpzWKopQFpeaW9xQUn869G69NyxwtNB2rE6qdOnZ9CqAmDyH4RzLaxa21J9Z9mLb/s17v83v/3f+znZz9w2GH39ZrtaPLnp9CkAHLfYC2FAu//NExAgSgaamV8kQACxqOThTgCkmFWU8W1abkTV5qoorOVkNKwZ1RysWq+kz0OJQ5lQytCiVRytt//ys4UGJcBEzvlhF6JYc3//+yqHWjwo1AC/ZS0QiKVzhmHV3RoRF//NExBERwSpYNVgQAW3TgY22Z75bIef3u8f/XrR7/29KctmYBARJaOgFZFQygQri+/+Tru3hPJ8p/mvi3fvSL910QAkECB2GmwVJU+WRuu5UMsldhc4KvDeE9iqSGza6//NExB0XeeZcM5hoADkubtbVqKFD1fUt01Iaje+viYD6MGCrEYKCaDanWv4yCXQIZ4ly/m6FnV0W+ZEoPAzc3zT4b2JvXX6U3dH39DMl1UA6vu+/s4HA5QAEAAydnSVl//NExBIXEY7eX49YAJOg3J06wPClc5+h0hpTzVzS8hrWvpsTrvTZ8U9j+jd81TESIDg2Om+x7YrZdvx7NiYpMOq//YcjvzhudPsXBNQIH2S5Bj/////6VYi3bpBPyA+L//NExAgSoZrBt88QAEIdyAfOT4JS7rLFi/dm5n+mF0z1qGH1YWxTOM8zk1v0MUuUpSgwRnu+7FKgNvJUqdL0fxJ2nTCuLEk41af/8dN/1rVhFRW21VIgMe3U7jvTWFqv//NExBAR8ZraVnnE6qxlDyneUhpb9+vDyplQPXQatlQacsCAPGc5vJ0K0gdy527GewGXd+jdf8ggVB/4rPdjv/9p//+pYEJIh6l4AnRAL4kWn4zYV15kFwBroQyieg2G//NExBsRSObfHlvKeFpcWSP+1C4e+G9B0+jvS1PhELO9sBPC4gpKhWJq9lO/9sCVfq/////p96qiEYThmhAcAAp1WOgcrQcB7+Bynm+MuBEdfA9jw/ahfoye8Qlmvs9X//NExCgR6ZrSflvOlJnDwnwZG9DeBgl2lA9cefq/R+vUg/92/3ZrlnkZZ25NYZcXnx6HRUTAuiaPCu/MQQCaXBsJQX6YeBo1QfP0EW+LgOGLECOdAdrl83X0f/Tyv1/1//NExDMSawLiNlqKsq0D3m/9X36+3//////6/63qUh2jMGiqYZMGVkoEhsuh1BBzVLKD4cv8nadaotDIdf1GUOnX2bqW/uyuePIP9wooAvoG1PkpXy9R+mp9skfk56jJ//NExDwSMMbKNlvKPtfgtT///86xpMUa1b4hE0CAMDDWOsRVqeLYnGcVqVn0xizMxolKRscGsQUkcf8JEmlS9JEt8SiKnhB3BaefTLdWdk/O1NkZbcsslzKa89/////o//NExEYR6MqyUsPSPNltJWxZrkgABUNQjG6hTTrtggDkVNnKXEbNa44K6aTsZmF9NdqcVw9URpvvWdDkfTGlSshRWw6ZJS7yp9DNsRPV6nrGSQiBp9Yw8SUiUA5LaAM7//NExFESYMalHh5YGHhPGAK4LC3gX2/CIIkj0mdIWfQJWvgHI8p9AXU+sJr8g6iy+g+O5O5Z9KiguxRlwGTNWFG/L0rkvW5uLO6PsjaKEAIAI425JJIB41hHDloGihv5//NExFoSOMqI/tsUpInsuj8T3oIgQiVRtD+nmbt6osoIu7pF7u2TCJYYQQmTn+/lEEQg4IQlzGZlX//vo6FsQ/lAAIOZ/lDBBLBNWIceKS1AsFHqepaGjOgGJyox19T///NExGQSQabOXmlG0l9f+rPZAnmY38ovPM0QY0Khts06YziOcNGIgqcvbmne//f////PQ1bJ0//55iuxQvUij7b/0hkGP7rJKh5GoV4dpUgORqdmlD6LfzbbzuoHi2tn//NExG4S2vKUANLOZaMYJT1Hxs6zy3/PXgQBaoIeSIDJCcCuBIJb+QBmr/f/////pRBRhGiGQgGVgDVKYB+rCWVYughNn67iDqpi56t7fHw0N2tLpCnPTGsfRAzL0AEz//NExHURcSKyVMHG0AAEM721XWQdSIjwirEWiS8g085PTHCUOT7XdP6/0LVIu/Mjuzm90ZBNmkPXImZBM/zi5lbAJRuPaEvCIdj8eI4MhZc6ra0vnCt49RJWlz8iT0Or//NExIITYPKvHpPMNCHKqoNLer3QqNKnamt3zUlQiuZPRFrZlux3q2yOdHdCm3JYCCbLOIOtTHRrnF5HdRVsf0f+4+d/r/26NAGInGAIVpsoKU385nJAVDrJRh3MYwga//NExIcb+pqhrMMKXQVEPswq0nzKMhLo3G1b4jVo0KPhV8OdCDwadqttHQf76unMb//G89i3//70I91hv7/n/Jf3WUHHExq3vug5GUPjKs0ySVWzJN2zQMR2jovDqwqS//NExGoWaMqeSg4MBRREJMRSBCEc1OgzOESFc2Tupm5g6f5yufGd9G1TRmCtiizymrpNOyJAltIQgMqaK/rvtyO78p9PSkmIh/AJNiMNX/UgOXFp23pLIDz6QCIFRPFQ//NExGMSKYq6/AvGCCjE8WQNJnGnhdwNmBGMbeAQ6DTp3YGiphJae6o5jeIvdldvpndvo9LhRtcS1NTVY8lBCu0kIMj6bCNC2vl318BYyeNSq6K0xVDg11ezQRyhXquy//NExG0SCH6hihYSCBws61PWYzEToMQkAQVFQNTF1Em0ViAx9FQuDxsyMd/////+RQoIwOQ4BayxyQLMSSXqrarCwsE3AUcZK/woCYA4cHA9ZophDgMtf8Lbqg64C3kF//NExHcSGHayWh6eDAybyD1GmzNn/rUVIf0JDLNdNP///+puo01bTNWMQBO7NvBgVxXtoQkC2P5UwZhPSb/F2FasoCQ4nwpF87VKUMRHlNdSkUrpbKXo7f+tz63/RVRR//NExIESSIaZdNZMbELqb+ac62PMiD///4O2AJyABS3NuBATL4IyHreswh9CJX/yT0683rZPM+/cx9igIfqohVYpUbT7hlRKOZf/1oBHRCYlQVCwbBo6NpjGhBjuj/////NExIoRuY69vnnEpv+8SurEQm7b23igUaR4Ggi30SHp1eoKh62uMbdxzNPQ3XayKJeXyuaKa//NKWhlL+izAQkqlb/M7qyAxlQIhYWIlg9///6j1oBET44Er6wCBZSy//NExJYRoVKtHgvEGvVJFzIlN4JJNtxfm+NFp5AnPSEB1aemJiYoSrQqjTqcmgWaav7s/Nz2Ke/rnvNKsHW5//Yb/82u5/OTvyP6cwz9NRMQX8vNwE5h2pOhxXZRUQjY//NExKISAea5vkBFKnBOSrY22o/l2oAWbiwdpc8pMDRzdPHU3IS2LaDl1HL6lkmOR6tG2d7N6hQDdOulChAYoKzVTFhjnF3Rps/LUEHCi6xdzfJQamNMKwnBZAiatV5V//NExK0SGG5cVM4YKS+tTkdvZM1otU5K+enW1r79R6aq9yfItexwg/ORsB0C4OocZtmiVJworJqgorSxztq3nRhS95Fu40yqyoapGxdiVLdGQC5btFkRMYPajg3vrzbP//NExLcQGGJECMPYQPeWe5e9lUZeH/hyj8Qo4lCxHioIzBEzNuWFDk6lk0c9tRUVZ3Psgt24r7X1S9vd7/f3vKsZ76U/W+q5s37fu9/9D3Zaf3W3exRTeb2v23W/h9uk//NExMkQaHI8DMMGSDv/0pVgAKEQuIsq0FaV5Mzu11QzgT7F/PoWJofL7x1DNFz000y+NIcQZADGfaRc3GbLZoJ7AmYWTg4za1PdNyfL7gCiGAwukDaYZfDAnraOeQcr//NExNoO+FI4AHvMBJNkXJ88G3jMEwQ8fZPhjf28vm5pTJw0lwZMZgdooMgYuQdJmW//0GQQqQQqaSx1Zmxgx1JzM2//9Bk9P/1JmVMmigYuZIGgEgCSQAFANMMKKTc0//NExPETmEI4K08YAYChGdybmL1i33BiPvauYMekKWW7KfklzRPQlw8jlJ2pT4WEuhDIfiGODY6RByIBSl5QWjT2roUje/mh4v2DVJ4L+kn8GO+exlc9b3JONcuPqnnr//NExPUlqyJgeY+QAZvl+ooNt0392l/zjXw9tAl/n3HsG1hUOIVP4SS1kmLNVsArkNPnwtU/LlyABNGwJDNTqK6G5olkqRyHA0dcixIpBU4yooKGBdJQ0RMNnVH73SlK//NExLEhWip5Zcl4AKqu5xtChlhCKG1yHNKpLH0m29EUGgRGWIBnmLlOuS5dM9Z7MOOKe0HT8ymWHRzajO2ZF6m+FUh0PZSWfJedFxINi80Vd2ptatVEhIZodjSkmsw3//NExH4c0haWVspGnIagEYCHWNp8GgCGDISwAjXyHjcsZOyowo+vnHagMBKDsub+UsrR4vTnMWYRfVvKMPJL+o/ez8gYPm6wJEO09CZRL4yQJAfv5Cdqtuwft27ITtdW//NExF0giebTHtFZJrdshkemnb55eci6+dSJZfe7WWV69e+GWOZR/7AwHjzv6xAJ/gyqYVWmeZdo5b/gK3Mv983zu5WhQ8HlYn7ZHH17dyr3VGZJ2ozwBEZrZyynE1m8//NExC0cGo73HsILGmhFF5Bh3kCl/wu0IQI2zpM1uMEa5FzjePYpkUXpai6YsXDgGpVi49L/8k1BOQ9YBGFf/Wv///oyOLEHiA1R3+9oKPJ1gZidrQLyMC9IGSZog64D//NExA8TsY7OVnmE6gKceraxo/16f3Y5HzxWKhpVrHkxApvl1sPd62RW/qjsiKhlrM65jf+/9SlxQM85mHQA8Rr8gn/9hVgBc79yDqkIGUBgbKHgTVynoBZzSztqU0ol//NExBMR8PqgTA4GDLY51Ybm3OlZkwcTsDISJ+WG/lWiiVjHSgZseytq8ShGS6pacY+9TShJ9gnOG5dVIDLAOKANUGZ6u2t11skHT0BLS6BkzeXOFa7PPg6H1/FsWfCF//NExB4SiPLG/lmEPLK2KBtYZwnZjkxygwCRY4iFpmgUEdhdgSIuc/y9rfTP/J7G+/snLMcJrjqEKiGvm0lvALpIBzR7B2Al8bSIupNoAJJCFEiByijH63FhgXDgEWGD//NExCYSMIKuNAvSCCOc44Ezc2lVQoRVFFqtseKlgUSlzDELt8alT1W/9f6Kff4+QyQCVKKRZXj8loIt5WGRo0IkDKXKzQ56rzaxIpgBChFjjMBBVh1BEVEayR6FBxoN//NExDASMH6mOH5GME69ThQXDQSFv1uCqyWeWKHnf///reyY/6KCSZJzWOUBUbx37dJE7LGIYCagzmBnthuHQOJryTM6a05M3L8xT7vW2+JsodoCofcKQrsW9b5T0eUl//NExDoRoMrOXsvMbkIHEpu/////TyFb/oqCGaF27W4B4KiwUdgYIYpsfd+oiaMckMvmNUKVsw48oGEw5EGPiDai/pqcPqlQAkGh8EC6mxlVbK8SkVf////7uVb/x9WB//NExEYRCRbmXjvKMrYKkbcMD+moAQiILpVXEp6B8OQMxWiqxkhc1LVKe9dNU8BmAiF8wbRL1nzas0Zm1H4o3VmOtrVfWe56p4GYtb14X////+VVZcgQ4OPxbJqLUZUO//NExFQR0TLFvGBYxhBG1gMpWDVuniEuGxV8OCuKfX9+E8z2tbJYNTws3t1BWF1nmsebJSFIujIxSRAFcaacCv6/6+/rFQ1NxApGdONa/ZIP1uaTjq/QvQLHpO3bGRMq//NExF8SGSKEIDaSDT+0w7qyQ7VizL4d5t6+J5YajCohDRpIKlg8UdxsdQzv3/diWdkuxlIc48Jgjg2hF+FlAClTUTjP/k/qa9l6+g0XZqfVoZevsgF9SQwzTXRCLEUF//NExGkVwZK9tsIKnoNWzpNF6wsokuG8Mx3Dz1VfMVNywD+FRmN2CmeTS/rVl9tDMpREEHKUrczGR3F+Q73X+ZRR6igxvys3uSQ/9eLBj/1vgR66IGNcecqMEt7cMcsa//NExGUWIZ7OdnpLBsKEVqhMSkgsei+tyblgXkynBGdfnYU3xIbjm9jsxnxd9SImbHxs9BEJantevUe0MN5NXzUoOI+ppv9Dhsc4Thkiap3V0rY+x76nJy811T/p09+1//NExF8bMvKzHsPOddWZFp9fTnoyqXLT0rfqMGJoZodq3LZMPi+DCwJdYURaf6D7DqinQbw80DJUrgOe/w428B4BQ+mnB89e7drzqFbOTlFOQINnjs9dTmdEGAoU7q0///NExEUbGaLTHnsEz212PcBOIfZ9AqZJRJ7HORV+c/5OR/k6+syfPmY9myPl3o8RSQb/33VQOIfI2Gzc2ko+KZHPNjoswUHmhk71ZIOocrGsbvjUB++zHZPx8ljehci5//NExCsb+sLDHnjNHWEHABMFwSZHHmZ7KS1qd5P////eSBHbzQmy0NxUJ7wJXQIJcOakZ+3/r+7a9wQQf6Qj8/cg8rDziyd0hpmeW2bcFZtcEGnLrvrHJGlBgFYGt7VB//NExA4Vuq7eXgsEH3rakPv8kPf3ftL2XXY9y93ZUy/SRKs4q7sZzJ/RBSkcm6L1sv+u7UX62v9/V+jOkn/J6FdVO7vdVnVggjA4wYyisB0EWw8I+0+K/7baSSMSJAxG//NExAoQsJ7aXBPGCmbSrJ+WBGSVDVzWKwsZWpN7IUNUMf5RgxoKAVIacbeKqNlWxy8XSgoj3Vb///WkOexv+y8CExYmQbZ/vtrJbNA3pyEJMtwsa8JcYlenMgUjzWZM//NExBoSUS7eXHmEPru5Ljd1tu86PMQrs7Taus3tuQcSQGgNDEkk2Ch1aW9Yo11vwlaQ/79Sf/FpFb3k1WaHd9trLbYghuE3lEV+RFEkxCKZ8JqfC10rIK6PZTNyN8/z//NExCMRITLq/nmGNnhq+nPLvsxV8+fwg7mccaschC8BFFhNaCX2IV2/+r/+/oV4qKq0iEu+1QA/lOFiPe/k2FbguaLSQuBio9kJ40PWdkY38nFqZN0Iiqf9xyCEoo4D//NExDERuMbTHsPETIgal5cGBQ4wz2eu1xMj71+gqR/yqhizb67aWwXAAaxrIeZ++AKAJugNrppeEslT7s2jNcQATVyAOxfMNQUZ8CA7709/Xu1wNBcagwmnGOtoiULm//NExD0R6Rb2XsJQrsAME7//UF1j0K9dyRmZrILj4gB4IEmWMyi1OWF4D6WGUYaNyYBpW23gRwmri1hHw1tMsnPsaKzZkSWuZtFZhYRgNjDfZ9SEtI9ww0/////12vLK//NExEgR2SrGXivGFKkCr+JUdEApZIDlaNmetboPu1CJrXAqMHNTs15jMdZnn2M8PkN/5VOVdbSJaWe7kCceaocvY1YTWNLJf5MyjsKf//7eNCxdiGV1gAATrQH0KDFG//NExFMSWSrSPnpGUjEyzy2V2UA8syhXOXJNTA5Fqom3uhhGw6rGOKSuu5cvTWunBJ02asZjCkeKPrs040YXMiFhlbELI/////10WalglRqNEqOBgVsPIYdgVovFSqwa//NExFwSMSKuVnpGiJ4tDQC65kFaSCH2RRtt3gnq2y590pZ2FGWHCGuZxS8/ndDzL7nKTXcZRIse6Rv3iBf///3ysNJbFSxpOSiAaofgVOKjYs5yCra3O6S8MFcSvIcm//NExGYSaaa2XmCGzqJiFLe2Hf14qx14KbjcsoC4VS/jdv/VDGDORLIbxU0SIloiV2f//7XEUc6qAH/lqbWACIfoup6LVShdc1HyiYWEqIkXImUbm8MtsiKqqQ8MAiSa//NExG8R8ZapvljE2jQ2jN+x/GZgJmqfZlgoDSxWYANUWhYOhYVIxLrOi5MnXV9VQ3TMAYUh2ICZR/DCc7MMgpVNBKxcMDXrg0JiLFuQkiEwDWdUeXBQapKRhHNvPFas//NExHoSaRpxnnmGUFL0MO2Lss/l6xaedu9a2o+joRCHgZZNAk5PVQC4j1cbVZSNLuROga0GKhNcqYOsJYeIlVp3vpdRtVUK5qZZatkftfIkG6Zitj9vckXYv2etx0fY//NExIMQcEpQNGPGBD46GDyEICYMScmccJQfOba6WSIuCo6CQtufsGvrdaMoNuYIUmC/Gj92wfkZJbKDuWfuSPHMZRoQ6/Z/Vekgkg9ZpBMV4y2RUBCXRRKHsGLFRMxg//NExJQQOGY8CnpELMXYG45TnmXnjTCvqFxqL66xo4ZivuhVi6KcqiXRp0ij1Wb1kB1TEa+uDRjbcjbeAciTCNRHrtI6six6Ev9wz9Ol9ldr3dFaIoNWn/T8569Hp/u+//NExKYPQFI8CnsMBLMVJgL0HEY5EFi4W3IhpuWgIYWKWcFKCMUpazSscqRdmpMsalfs6TZfxjWrfPv5F+Rtqy52dL6hwmll8zqz9TuxEesn6nDPXDq0PnqUd6wpxOWJ//NExLwPsEI0CHsMBiiBu9W1YmVtbxAQDVipapu67Vm2xMTgO2bGIJN5c5Q7Is4R1oczYpMrlYaaqh0iLXuTGC4Xn5TefmbJHnfnoRtzn7Z+RpJlzhdjy3SGynZry8L2//NExNAK2BpRHkmEAMkPfkpO0P2NjEsiAMOwGBLSrZ+jD2NXNKYQs8p2dO/1Y3rynJSMqrIxkZaW5LKpesa+fbZ5efY0P0Y/ZyhahWWSHEGku+2kKqpUJgVNGbIZZP/3//NExPcWupYgCnpGCbU0WRNf/mm+eoOCHi5HSeXWkqqpc3/VWb1y0jysTR6CNiYjkdqZOhhSViMrCXJuqp6qX686XNmZoZVKrEaPK2pkcMNFWHRPWWmNxm/4u//GNDZs//NExO8VAxoMAmBGW3I4cpy4HTBSVXDDVDJlDBQaGRqyyORlLLf/+2GR8sjkatZahq1lkcmWWWkay/2iMv//I/hIwMMlljky2WORq0sqGTLZcyNZP////JrZSMmUMCdD//NExO4UIeYFchhGjSNQwUGjkasFiqpMQU1FMy4xMDCqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqTEFNRTMu//NExPAUihngABhGxTEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqTEFNRTMu//NExPAUyxmoKBhHpTEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqTEFNRTMu//NExKwAAANIAAAAADEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqTEFNRTMu//NExKwAAANIAAAAADEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqTEFNRTMu//NExKwAAANIAAAAADEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqTEFNRTMu//NExKwAAANIAAAAADEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqTEFNRTMu//NExKwAAANIAAAAADEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqTEFNRTMu//NExKwAAANIAAAAADEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqTEFNRTMu//NExKwAAANIAAAAADEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqTEFNRTMu//NExKwAAANIAAAAADEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqTEFNRTMu//NExKwAAANIAAAAADEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqTEFNRTMu//NExKwAAANIAAAAADEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqTEFNRTMu//NExKwAAANIAAAAADEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqTEFNRTMu//NExKwAAANIAAAAADEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqTEFNRTMu//NExKwAAANIAAAAADEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqTEFNRTMu//NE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qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqTEFNRTMu//NExPIVUxH4ABgGYTEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqTEFNRTMu//NExO8U+uG9QBhHITEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqTEFNRTMu//NExKwAAANIAAAAADEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqTEFNRTMu//NExKwAAANIAAAAADEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqTEFNRTMu//NExKwAAANIAAAAADEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqTEFNRTMu//NExKwAAANIAAAAADEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqTEFNRTMu//NExKwAAANIAAAAADEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqTEFNRTMu//NExKwAAANIAAAAADEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq//NExKwAAANIAAAAAKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq//NExKwAAANIAAAAAKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq"
-                    ></audio>
-                    <div class="transport">
-                      <button
-                        class="ring"
-                        type="button"
-                        id="play"
-                        aria-label="Play the passage"
-                        aria-pressed="false"
-                      >
-                        <svg class="i-play" viewBox="0 0 10 10" aria-hidden="true">
-                          <path d="M2 1l7 4-7 4z" />
-                        </svg>
-                        <svg class="i-pause" viewBox="0 0 10 10" aria-hidden="true">
-                          <path d="M2 1h2.4v8H2zM5.6 1H8v8H5.6z" />
-                        </svg>
-                      </button>
-                      <span class="track" aria-hidden="true"></span>
-                      <span class="meta readout" id="readout" style="margin: 0">0:03 · 0:08</span>
-                    </div>
-                  </div>
-                  <div class="pane speak">
-                    <span class="meta">Talk about it</span>
-                    <div class="talk">
-                      <div class="turn">
-                        <span class="meta" style="margin: 0">Tutor</span>
-                        <p class="say" lang="fr">Pourquoi le livre est-il « adapté » ?</p>
-                      </div>
-                      <div class="turn">
-                        <span class="meta" style="margin: 0">You</span>
-                        <p class="say" lang="fr">Parce qu'il est réécrit pour mon niveau.</p>
-                      </div>
-                      <div class="state">
-                        <span class="dot" aria-hidden="true"></span>
-                        <span class="meta" style="margin: 0">Listening</span>
-                      </div>
-                    </div>
-                  </div>
-                  <div class="pane power">
-                    <fieldset class="power">
-                      <legend class="meta">The tutor</legend>
-                      <label
-                        ><input type="radio" name="pw" value="plan" checked /><span
-                          class="ind"
-                        ></span
-                        ><span>Sotto's tutor. $9.99 a month.</span></label
-                      >
-                      <label
-                        ><input type="radio" name="pw" value="key" /><span class="ind"></span
-                        ><span>Your own key.</span></label
-                      >
-                      <label
-                        ><input type="radio" name="pw" value="device" /><span class="ind"></span
-                        ><span>On this device.</span></label
-                      >
-                      <label
-                        ><input type="radio" name="pw" value="self" /><span class="ind"></span
-                        ><span>On your own machine.</span></label
-                      >
-                    </fieldset>
-                  </div>
-                </div>
-              </div>
-
-              <div class="footnote" id="footnote">
-                <p data-for="free" class="on">
-                  <b>Reading, listening, tap-to-translate, and saved words are free.</b>
-                </p>
-                <p data-for="plan">
-                  <b>Sotto's tutor.</b> Nothing to install, nothing to set up. Talk about the page
-                  the moment you finish it. $9.99 a month or $79 a year, free for the first 3 days.
-                  <a href="https://app.readsotto.app/account?intent=start&amp;returnTo=%2Fpaywall"
-                    >Start the trial</a
-                  >. No transcripts or recordings are kept, only minutes used.
-                </p>
-                <p data-for="key">
-                  <b>Your own key.</b> Paste an OpenAI key in Settings and the page calls OpenAI
-                  directly from your browser. The key stays on this device and OpenAI bills you.
+            <p class="lede">Or run the tutor yourself</p>
+            <div class="ways">
+              <div>
+                <h3>With your own key</h3>
+                <p>
+                  Paste an OpenAI key in Settings. It stays on this device and OpenAI bills you.
                   <a href="https://github.com/nturl/sotto/blob/main/docs/byok.md">How it works</a>
                 </p>
-                <p data-for="device">
-                  <b>On this device.</b> Free. The tutor runs on models downloaded into your
-                  browser, so nothing leaves the device. Needs a recent laptop and a large first
-                  download; slower and less accurate than the plan.
+              </div>
+              <div>
+                <h3>On this device</h3>
+                <p>
+                  Free. Models download into your browser, so nothing leaves it. Needs a recent
+                  laptop; slower and less accurate than the plan.
                 </p>
-                <p data-for="self">
-                  <b>On your own machine.</b> Free, on your own hardware.
-                  <code>docker compose up</code>
-                  serves the app and the tutor from one origin, with local models or your own key.
+              </div>
+              <div>
+                <h3>On your own machine</h3>
+                <p>
+                  Free, on your own hardware, with local models or your own key.
                   <a href="https://github.com/nturl/sotto/blob/main/docs/self-hosting.md"
                     >Self-hosting guide</a
                   >
@@ -1173,41 +982,9 @@
               </div>
             </div>
           </div>
-
-          <div class="scene" id="scene-tap" data-scene="tap">
-            <p class="meta">02 · Tap</p>
-            <p class="line">Tap any word for its meaning.</p>
-            <p class="body">Save it and the mark stays on the page.</p>
-          </div>
-          <div class="scene" id="scene-listen" data-scene="listen">
-            <p class="meta">03 · Listen</p>
-            <p class="line">Hear the story read aloud.</p>
-            <p class="body">Each word fills in as it is spoken.</p>
-          </div>
-          <div class="scene" id="scene-speak" data-scene="speak">
-            <p class="meta">04 · Speak</p>
-            <p class="line">
-              Talk about the passage with a voice tutor that already knows what you read.
-            </p>
-            <p class="body">Say what you think out loud.</p>
-          </div>
-          <div class="scene" id="scene-power" data-scene="power">
-            <p class="meta">05 · Power</p>
-            <p class="line">The tutor is the part you pay for. The rest stays free.</p>
-            <p class="body">Pick where it runs: Sotto's server, your own key, or this device.</p>
-          </div>
-        </div>
-      </section>
-
-      <section id="preview">
-        <div class="col">
-          <h2>See it working</h2>
-          <!--
-  One-minute explainer (2026-09-24), rendered outside this repo from live screenshots, with the
-  tutor panel re-created from the app's own screen. It shows the app and this page's prices, so
-  re-render it after a visible change to either, as with the screenshots below.
--->
-          <figure class="film">
+        </section>
+        <section class="film" id="preview">
+          <div class="wrap">
             <video
               controls
               preload="none"
@@ -1218,320 +995,221 @@
               <source src="/landing/explainer.mp4" type="video/mp4" />
               <track kind="captions" src="/landing/explainer.en.vtt" srclang="en" label="English" />
             </video>
-            <figcaption>A first visit in one minute: read, tap, listen, speak.</figcaption>
-          </figure>
-          <div class="shots">
-            <div class="shot">
-              <figure>
-                <img
-                  src="/landing/reader.jpg"
-                  alt="The Sotto reader with the word loup tapped and its meaning, wolf, beside the passage"
-                  width="900"
-                  height="560"
-                  loading="lazy"
-                />
-                <figcaption>Tap any word for its meaning, mid-story.</figcaption>
-              </figure>
-            </div>
-            <div class="shot">
-              <figure>
-                <img
-                  src="/landing/tutor.jpg"
-                  alt="The Sotto library: a shelf of illustrated covers, each stamped with its level"
-                  width="900"
-                  height="560"
-                  loading="lazy"
-                />
-                <figcaption>Every book on the shelf is rewritten to a level.</figcaption>
-              </figure>
-            </div>
+            <p>A first visit in one minute</p>
           </div>
-        </div>
-      </section>
-
-      <section id="install">
-        <div class="col">
-          <h2>Install Sotto</h2>
-          <div class="install">
-            <div class="cover" aria-hidden="true">
-              <img
-                class="tile"
-                src="/icons/icon-192.png"
-                width="120"
-                height="120"
-                alt=""
-                decoding="async"
-              />
-            </div>
-            <div>
-              <ol class="steps" id="stepsGeneric">
+        </section>
+        <section class="inst" id="install">
+          <div class="wrap">
+            <img src="/icons/icon-192.png" alt="" width="104" height="104" />
+            <h2>Keep it on your home screen</h2>
+            <div class="how">
+              <ol id="stepsGeneric">
                 <li>Open readsotto.app in Chrome or Safari.</li>
                 <li>
-                  Look for an install option in the browser's menu or address bar ("Install app" or
-                  "Add to Home Screen").
+                  Look for an install option in the browser’s menu or address bar (“Install app” or
+                  “Add to Home Screen”).
                 </li>
                 <li>Open Sotto from where it installed.</li>
               </ol>
-              <ol class="steps" id="stepsIos" hidden>
+              <ol id="stepsIos" hidden>
                 <li>
                   Open readsotto.app in Safari. Tap More, then Share (or tap Share directly if it is
                   visible).
                 </li>
                 <li>
-                  Scroll to "Add to Home Screen." Turn on "Open as Web App" if it appears, then tap
-                  "Add."
+                  Scroll to “Add to Home Screen.” Turn on “Open as Web App” if it appears, then tap
+                  “Add.”
                 </li>
                 <li>Open Sotto from your Home Screen.</li>
               </ol>
-              <ol class="steps" id="stepsAndroid" hidden>
+              <ol id="stepsAndroid" hidden>
                 <li>In Chrome, open the menu (⋮).</li>
                 <li>Tap "Install app."</li>
                 <li>Open Sotto from your home screen or app drawer.</li>
               </ol>
-              <ol class="steps" id="stepsDesktop" hidden>
+              <ol id="stepsDesktop" hidden>
                 <li>
-                  In Chrome, click the install icon in the address bar (or the menu, then "Install
-                  Sotto").
+                  In Chrome, click the install icon in the address bar (or the menu, then “Install
+                  Sotto”).
                 </li>
-                <li>Confirm "Install."</li>
+                <li>Confirm “Install.”</li>
                 <li>Sotto opens as its own window.</li>
               </ol>
-              <p class="install-caption">A book you have opened keeps working offline.</p>
+              <p class="note">A book you have opened keeps working offline.</p>
             </div>
           </div>
-        </div>
-      </section>
-    </main>
-
-    <footer>
-      <div class="col">
-        <nav>
-          <a class="tap-link" href="https://github.com/nturl/sotto">GitHub</a>
-          <a class="tap-link" href="https://github.com/nturl/sotto/blob/main/docs/self-hosting.md"
-            >Self-hosting</a
-          >
-          <a class="tap-link" href="https://github.com/nturl/sotto/blob/main/docs/byok.md"
-            >Your own key</a
-          >
-          <a class="tap-link" href="https://github.com/nturl/sotto/blob/main/docs/adding-a-book.md"
-            >Add a book</a
-          >
-        </nav>
-        <p>
-          Code Apache-2.0. Stories CC BY-SA 4.0. The books are machine-adapted drafts and their
-          levels are estimates. No analytics on this page or in the app.
-        </p>
+        </section>
+        <footer class="foot">
+          <div class="wrap">
+            <nav>
+              <a href="https://github.com/nturl/sotto">GitHub</a
+              ><a href="https://github.com/nturl/sotto/blob/main/docs/self-hosting.md"
+                >Self-hosting</a
+              ><a href="https://github.com/nturl/sotto/blob/main/docs/byok.md">Your own key</a
+              ><a href="https://github.com/nturl/sotto/blob/main/docs/adding-a-book.md"
+                >Add a book</a
+              >
+            </nav>
+            <p>
+              Code Apache-2.0. Stories CC BY-SA 4.0. The books are machine-adapted drafts and their
+              levels are estimates. No analytics on this page or in the app.
+            </p>
+          </div>
+        </footer>
       </div>
-    </footer>
+    </main>
+    <script defer src="/landing/books.js"></script>
+    <script type="module">
+      const $ = (sel, root = document) => root.querySelector(sel);
+      const books = window.BOOKS || [];
+      const PLAY =
+        '<svg viewBox="0 0 12 12" aria-hidden="true"><path class="p" d="M2.5 1l8 5-8 5z"/><path class="q" d="M2.5 1h2.6v10H2.5zM7 1h2.6v10H7z"/></svg>';
+      const curly = (text) => text.replace(/'/g, '\u2019');
 
-    <script>
-      (function () {
-        document.documentElement.classList.add('js');
-
-        /* The stage: one book, five states. The copy blocks drive data-state through an
-           IntersectionObserver at 1240px and up; under 1240px and under reduced motion the
-           tab row drives the same attribute. No looping motion, no entrance animation:
-           the only motion is the state change the visitor caused, plus the one-shot
-           word fill on entering Listen. */
-        var book = document.getElementById('book');
-        var foot = document.getElementById('footnote');
-        var tabs = Array.prototype.slice.call(document.querySelectorAll('.tab'));
-        var scenes = Array.prototype.slice.call(document.querySelectorAll('.scene[data-scene]'));
-        var words = Array.prototype.slice.call(book.querySelectorAll('.passage .w'));
-        var reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-        var wide = window.matchMedia('(min-width: 1240px)');
-        var fillTimers = [];
-
-        /* Narration: the ring plays a real Kokoro clip of the passage (the same
-           engine that narrates the books), aligned word by word with whisper
-           when the clip was made. TIMES holds each word's start in ms. Entering
-           Listen by scroll or tab shows a still preview at the 38 percent point;
-           pressing play runs the real thing. Nothing plays without a press. */
-        var audio = document.getElementById('narration');
-        var play = document.getElementById('play');
-        var readout = document.getElementById('readout');
-        var track = document.querySelector('.track');
-        var TIMES = [
-          0, 440, 620, 740, 920, 1340, 1620, 2922, 3142, 3662, 3882, 4162, 4342, 4482, 4962, 5042,
-          5202, 6385, 6765, 6945, 7065, 7225, 7325,
-        ];
-        var DUR = 8454;
-        var PREVIEW_MS = Math.round(DUR * 0.38);
-        var raf = null;
-        function fmt(ms) {
-          var s = Math.round(ms / 1000);
-          return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2);
-        }
-        function paint(ms) {
-          words.forEach(function (w, i) {
-            w.classList.toggle('said', ms >= TIMES[i]);
-          });
-          track.style.setProperty('--fill', Math.min(100, (ms / DUR) * 100) + '%');
-          readout.textContent = fmt(ms) + ' · ' + fmt(DUR);
-        }
-        function clearFill() {
-          fillTimers.forEach(clearTimeout);
-          fillTimers = [];
-          words.forEach(function (w) {
-            w.classList.remove('said');
-          });
-        }
-        function runFill() {
-          clearFill();
-          /* still preview: fills to the 38 percent point, once, no loop */
-          var upTo = 0;
-          while (upTo < TIMES.length && TIMES[upTo] <= PREVIEW_MS) upTo++;
-          track.style.setProperty('--fill', '38%');
-          readout.textContent = fmt(PREVIEW_MS) + ' · ' + fmt(DUR);
-          if (reduced.matches) {
-            words.slice(0, upTo).forEach(function (w) {
-              w.classList.add('said');
-            });
-            return;
-          }
-          words.slice(0, upTo).forEach(function (w, i) {
-            fillTimers.push(
-              setTimeout(function () {
-                w.classList.add('said');
-              }, i * 60),
-            );
-          });
-        }
-        function tick() {
-          paint(audio.currentTime * 1000);
-          if (!audio.paused && !audio.ended) raf = requestAnimationFrame(tick);
-        }
-        function stopNarration(reset) {
-          if (!audio) return;
-          if (raf) cancelAnimationFrame(raf);
-          raf = null;
-          audio.pause();
-          if (reset) {
-            try {
-              audio.currentTime = 0;
-            } catch (e) {}
-          }
-          play.setAttribute('aria-pressed', 'false');
-        }
-        if (audio && play) {
-          play.addEventListener('click', function () {
-            if (!audio.paused) {
-              stopNarration(false);
-              return;
-            }
-            setState('listen');
-            clearFill();
-            audio.play().then(
-              function () {
-                play.setAttribute('aria-pressed', 'true');
-                tick();
-              },
-              function () {
-                runFill();
-              },
-            );
-          });
-          audio.addEventListener('ended', function () {
-            paint(DUR);
-            raf = null;
-            play.setAttribute('aria-pressed', 'false');
-          });
-          audio.addEventListener('pause', function () {
-            if (raf) cancelAnimationFrame(raf);
-            raf = null;
-            play.setAttribute('aria-pressed', 'false');
-          });
-        }
-        function setFoot() {
-          var st = book.getAttribute('data-state');
-          var key = 'free';
-          if (st === 'power') {
-            var checked = book.querySelector('input[name="pw"]:checked');
-            key = checked ? checked.value : 'plan';
-          }
-          Array.prototype.forEach.call(foot.querySelectorAll('p'), function (p) {
-            p.classList.toggle('on', p.getAttribute('data-for') === key);
-          });
-        }
-        /* The strip is one tab stop, arrows move within it, and #book takes its
-           accessible name from whichever tab is selected. tabindex is set here and
-           never in the markup: with JavaScript off the five tabs are real in-page
-           links to the scene copy, and -1 would strand four of them (2026-09-21). */
-        function syncTabs(st) {
-          tabs.forEach(function (t) {
-            var on = t.getAttribute('data-state') === st;
-            t.setAttribute('aria-selected', on ? 'true' : 'false');
-            t.setAttribute('tabindex', on ? '0' : '-1');
-          });
-          book.setAttribute('aria-labelledby', 'tab-' + st);
-        }
-        function setState(st) {
-          if (book.getAttribute('data-state') === st) return;
-          book.setAttribute('data-state', st);
-          syncTabs(st);
-          if (st === 'listen') runFill();
-          else {
-            stopNarration(true);
-            clearFill();
-          }
-          setFoot();
-        }
-
-        syncTabs(book.getAttribute('data-state'));
-        tabs.forEach(function (t, i) {
-          t.addEventListener('click', function (e) {
+      // One tab stop for a set of buttons; the arrow keys move inside it.
+      function rove(buttons, first) {
+        const stop = (el) => buttons.forEach((b) => (b.tabIndex = b === el ? 0 : -1));
+        buttons.forEach((b, i) => {
+          b.addEventListener('focus', () => stop(b));
+          b.addEventListener('keydown', (e) => {
+            const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+            if (!step) return;
             e.preventDefault();
-            setState(t.getAttribute('data-state'));
-          });
-          t.addEventListener('keydown', function (e) {
-            var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-            var next = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : i + step;
-            /* Wraps at both ends: the tabs pattern moves off the last tab onto the
-               first rather than leaving focus stranded there (2026-09-21). */
-            next = (next + tabs.length) % tabs.length;
-            if (next === i) return;
-            e.preventDefault();
-            setState(tabs[next].getAttribute('data-state'));
-            tabs[next].focus();
+            buttons[i + step]?.focus();
           });
         });
-        Array.prototype.forEach.call(book.querySelectorAll('input[name="pw"]'), function (r) {
-          r.addEventListener('change', setFoot);
-        });
+        if (first) stop(first);
+      }
 
-        var observer = null;
-        function wire() {
-          var useObserver = wide.matches && !reduced.matches && 'IntersectionObserver' in window;
-          if (useObserver && !observer) {
-            observer = new IntersectionObserver(
-              function (entries) {
-                entries.forEach(function (en) {
-                  if (en.isIntersecting) setState(en.target.getAttribute('data-scene'));
-                });
-              },
-              { threshold: 0.5, rootMargin: '-30% 0px -30% 0px' },
-            );
-            scenes.forEach(function (s) {
-              observer.observe(s);
-            });
-          } else if (!useObserver && observer) {
-            observer.disconnect();
-            observer = null;
-          }
-        }
-        wire();
-        var onChange = function () {
-          wire();
+      let playing = null; // one narration at a time on the page
+
+      // A passage with its word panel and its player: the goat, and the opened book.
+      function spread(root) {
+        const text = $('.text', root);
+        const play = $('.play', root);
+        const label = $('.lbl', play);
+        const audio = new Audio();
+        audio.preload = 'none';
+        play.insertAdjacentHTML('afterbegin', PLAY);
+        let words = [];
+        let until = 0;
+        let frame = 0;
+
+        const paint = () => {
+          const ms = audio.currentTime * 1000;
+          words.forEach((w) => w.el.classList.toggle('said', w.start <= ms));
+          if (ms >= until) rewind();
+          else if (!audio.paused) frame = requestAnimationFrame(paint);
         };
-        if (wide.addEventListener) {
-          wide.addEventListener('change', onChange);
-          reduced.addEventListener('change', onChange);
-        } else {
-          wide.addListener(onChange);
-          reduced.addListener(onChange);
+        const show = (on) => {
+          play.setAttribute('aria-pressed', on);
+          label.textContent = on ? 'Pause' : 'Hear it read aloud';
+          text.classList.toggle('playing', on || audio.currentTime > 0);
+        };
+        const rewind = () => {
+          audio.pause();
+          if (audio.currentTime) audio.currentTime = 0;
+          words.forEach((w) => w.el.classList.remove('said'));
+          text.classList.remove('playing');
+        };
+        audio.addEventListener('play', () => {
+          if (playing && playing !== audio) playing.pause();
+          playing = audio;
+          show(true);
+          paint();
+        });
+        audio.addEventListener('pause', () => {
+          cancelAnimationFrame(frame);
+          show(false);
+        });
+        audio.addEventListener('ended', rewind);
+        play.addEventListener('click', () => {
+          if (audio.paused) audio.play().catch(() => show(false));
+          else audio.pause();
+        });
+
+        function tap(w) {
+          words.forEach((x) => x.el.classList.toggle('on', x === w));
+          w.el.classList.add('seen');
+          $('.fr', root).textContent = curly(w.text);
+          $('.en', root).textContent = w.en;
+          $('.gr', root).textContent = w.grammar;
+          $('.se', root).textContent = w.sentence.en;
         }
-        setFoot();
-      })();
+
+        return function open(book, firstWord) {
+          rewind();
+          words = [];
+          until = book.until;
+          play.hidden = !until;
+          if (until) audio.src = book.dir + 'audio/01.mp3';
+          text.textContent = '';
+          text.lang = $('.fr', root).lang = book.code;
+          book.s.forEach((sentence, i) => {
+            if (i && !book.code.startsWith('zh')) text.append(' ');
+            let run = null; // a word and its punctuation stay on one line
+            sentence.t.forEach(([value, space, en, grammar, start]) => {
+              if (space && run) text.append(' ');
+              if (space || !run || (en !== undefined && book.code.startsWith('zh'))) {
+                run = document.createElement('span');
+                run.className = 'run';
+                text.append(run);
+              }
+              if (en === undefined) return run.append(curly(value));
+              const el = document.createElement('button');
+              el.type = 'button';
+              el.className = value.length < 3 ? 'w sm' : 'w';
+              el.textContent = curly(value);
+              const w = { el, text: value, en, grammar, start, sentence };
+              el.addEventListener('click', () => tap(w));
+              words.push(w);
+              run.append(el);
+            });
+          });
+          const longest = words.reduce((a, b) => (b.text.length > a.text.length ? b : a));
+          const first = words.find((w) => w.text === firstWord) || longest;
+          rove(
+            words.map((w) => w.el),
+            first.el,
+          );
+          tap(first);
+        };
+      }
+
+      const goat = books.find((b) => b.id === 'fr-chevre-de-m-seguin');
+      if (goat) spread($('#story'))(goat, 'chèvre');
+
+      const opened = $('#opened');
+      const openBook = spread(opened);
+      const covers = books.map((book) => {
+        const el = document.createElement('button');
+        el.type = 'button';
+        el.className = 'cv';
+        el.setAttribute('aria-pressed', 'false');
+        el.innerHTML =
+          '<img loading="lazy" alt="" width="1024" height="1536" /><span class="cap"><b></b><span class="meta"><span></span><span></span></span></span>';
+        $('img', el).src = book.dir + 'cover.webp';
+        $('b', el).textContent = book.title;
+        $('b', el).lang = book.code;
+        const [lang, level] = $('.meta', el).children;
+        lang.textContent = book.lang;
+        level.textContent = book.level;
+        el.addEventListener('click', () => {
+          covers.forEach((c) => c.setAttribute('aria-pressed', c === el));
+          $('.title', opened).textContent = book.title;
+          $('.title', opened).lang = book.code;
+          $('.book', opened).textContent =
+            (book.author === 'Traditional' ? 'Traditional. ' : `By ${book.author}. `) +
+            `${book.lang}, level ${book.level}.`;
+          $('.more', opened).href = '/reader/' + book.id;
+          opened.hidden = false;
+          openBook(book);
+          opened.scrollIntoView({ block: 'nearest' });
+        });
+        return el;
+      });
+      $('#row').append(...covers);
+      rove(covers, covers[0]);
     </script>
     <script id="subscriber-handoff">
       (function () {

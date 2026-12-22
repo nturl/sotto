@@ -1,17 +1,22 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { MainToWorker, WorkerToMain } from '../src/browser-cascade/protocol.ts';
 
-// The worker's three model libraries, reduced to what one spoken turn needs.
+// The worker's model libraries, reduced to what one spoken turn needs. The
+// voice loads through kokoro-js here, and through onnxruntime-web on main.
 vi.mock('@huggingface/transformers', () => ({
   env: { backends: { onnx: {} } },
+  RawAudio: class {},
   pipeline: async () => async () => ({ text: '' }),
 }));
 vi.mock('kokoro-js', () => ({
-  KokoroTTS: {
-    from_pretrained: async () => ({
-      generate: async () => ({ audio: new Float32Array(240).fill(0.5) }),
-    }),
+  KokoroTTS: class KokoroTTS {
+    static from_pretrained = async () => new KokoroTTS();
+    generate = async () => ({ audio: new Float32Array(240).fill(0.5) });
   },
+}));
+vi.mock('onnxruntime-web', () => ({
+  env: { wasm: {} },
+  InferenceSession: { create: async () => ({}) },
 }));
 vi.mock('@mlc-ai/web-llm', () => ({
   CreateMLCEngine: async () => ({
@@ -45,6 +50,11 @@ beforeEach(async () => {
   received.length = 0;
   vi.resetModules();
   vi.stubGlobal('self', scope);
+  vi.stubGlobal('caches', {
+    open: async () => ({ match: async () => new Response('weights') }),
+    has: async () => false,
+    delete: async () => false,
+  });
   await import('../src/browser-cascade/worker.ts');
 });
 afterEach(() => {

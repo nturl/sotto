@@ -154,6 +154,17 @@ describe('selectSavedWordsForLocale (verification row 24)', () => {
     expect(selectSavedWordsForLocale(words, packs, 'es-ES').map((w) => w.id)).toEqual(['2']);
   });
 
+  it('keeps words from the imported books in that language', () => {
+    const imported = [
+      book({ bookId: 'mine', private: true }),
+      book({ bookId: 'mio', private: true, contentLocale: 'es-ES' }),
+    ];
+    const saved = ['mine', 'mio'].map((bookId) =>
+      word({ id: bookId, bookId, savedAt: '2026-09-03T00:00:00.000Z' }),
+    );
+    expect(selectSavedWordsForLocale(saved, packs, 'fr-FR', imported)).toEqual([saved[0]]);
+  });
+
   it("switching locale back restores the other locale's words untouched", () => {
     const frWords = selectSavedWordsForLocale(words, packs, 'fr-FR');
     const esWords = selectSavedWordsForLocale(words, packs, 'es-ES');

@@ -132,12 +132,13 @@ export default function VocabularyScreen() {
   const preferences = usePreferences();
   const allSavedWords = useSottoStore((s) => s.savedWords);
   const packs = useSottoStore((s) => s.packs);
+  const privateBooks = useSottoStore((s) => s.privateBooks);
   // CONTRACTS verification row 24: only show words for books in the
   // currently-selected learning locale (see selectSavedWordsForLocale) —
   // words saved under another locale stay stored, just hidden here.
   const savedWords = useMemo(
-    () => selectSavedWordsForLocale(allSavedWords, packs, preferences.learningLocale),
-    [allSavedWords, packs, preferences.learningLocale],
+    () => selectSavedWordsForLocale(allSavedWords, packs, preferences.learningLocale, privateBooks),
+    [allSavedWords, packs, preferences.learningLocale, privateBooks],
   );
   const removeWord = useSottoStore((s) => s.removeWord);
   const saveWord = useSottoStore((s) => s.saveWord);

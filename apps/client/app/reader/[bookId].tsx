@@ -25,7 +25,7 @@ import { BookTile } from '../../src/ui/BookTile';
 import { Button } from '../../src/ui/Button';
 import { Cover } from '../../src/ui/Cover';
 import { bookAssetUrl, useLibrary } from '../../src/ui/data';
-import { getAudioAssetUrl } from '../../src/import/privateAudio';
+import { findStoredAudio } from '../../src/import/storedAudio';
 import {
   BookmarkGlyph,
   CloseGlyph,
@@ -70,7 +70,7 @@ import {
   type WordAudioOptions,
 } from '../../src/platform/audio';
 import { useSottoStore } from '../../src/state/store';
-import { buildSavedWord } from '../../src/state/vocabulary';
+import { buildSavedWord, isSameToken } from '../../src/state/vocabulary';
 import { useLazyNarration } from '../../src/import/useLazyNarration';
 // ThemedText resolves color against the active scheme (unlike the plain
 // `Text` component, which stays statically light — see
@@ -323,7 +323,13 @@ export default function ReaderScreen() {
   useEffect(() => {
     if (!book?.private || !bookId || !audioPath) return;
     let cancelled = false;
-    void getAudioAssetUrl(bookId, audioPath.replace(/^audio\//, ''))
+    const repair = async (): Promise<boolean> => {
+      const key = `${bookId}:${chapterIndex}`;
+      if (attemptedNarrationRef.current.has(key)) return false;
+      attemptedNarrationRef.current.add(key);
+      return narrateOnDemand(bookId, chapterIndex);
+    };
+    void findStoredAudio(bookId, audioPath, repair)
       .then((uri) => {
         if (!cancelled && uri) setPrivateAudio({ bookId, path: audioPath, uri });
       })
@@ -333,7 +339,7 @@ export default function ReaderScreen() {
     return () => {
       cancelled = true;
     };
-  }, [book?.private, bookId, audioPath]);
+  }, [book?.private, bookId, audioPath, chapterIndex, narrateOnDemand]);
   const audioUri = book?.private
     ? privateAudio?.bookId === bookId && privateAudio.path === audioPath
       ? privateAudio.uri
@@ -370,8 +376,13 @@ export default function ReaderScreen() {
   }, [flatTokens, narration.positionMs, narration.playing]);
 
   const savedTokenIds = useMemo(
-    () => new Set(savedWords.filter((w) => w.bookId === bookId).map((w) => w.tokenId)),
-    [savedWords, bookId],
+    () =>
+      new Set(
+        savedWords
+          .filter((w) => w.bookId === bookId && w.chapterId === chapterId)
+          .map((w) => w.tokenId),
+      ),
+    [savedWords, bookId, chapterId],
   );
 
   // Every token id that should render the peach selection fill: just the
@@ -442,7 +453,14 @@ export default function ReaderScreen() {
     isLastChapter,
   ]);
 
-  const lastFractionRef = useRef(existingProgress?.percentComplete ?? 0);
+  // How far into the open chapter the learner is, by whichever they did last:
+  // scroll or listen. Null until they do either, so that opening a chapter and
+  // leaving again (its audio loaded, nothing played) saves no progress.
+  const chapterFractionRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (narration.playing && narration.durationMs > 0)
+      chapterFractionRef.current = narration.positionMs / narration.durationMs;
+  }, [narration.playing, narration.positionMs, narration.durationMs]);
 
   // Reset the "last block seen" gate whenever the chapter changes — it
   // must be re-earned for each chapter, and a stale bottom from the
@@ -450,6 +468,7 @@ export default function ReaderScreen() {
   useEffect(() => {
     lastBlockBottomRef.current = null;
     lastBlockSeenRef.current = false;
+    chapterFractionRef.current = null;
     setSelectedToken(null);
     setShowSentenceDetail(false);
   }, [chapterId]);
@@ -462,7 +481,7 @@ export default function ReaderScreen() {
       const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
       const maxScroll = Math.max(1, contentSize.height - layoutMeasurement.height);
       const fraction = Math.min(1, Math.max(0, contentOffset.y / maxScroll));
-      lastFractionRef.current = fraction;
+      chapterFractionRef.current = fraction;
       if (
         lastBlockBottomRef.current !== null &&
         contentOffset.y + layoutMeasurement.height >= lastBlockBottomRef.current - 4
@@ -474,43 +493,40 @@ export default function ReaderScreen() {
     [persistProgress, narration.positionMs],
   );
 
-  // When narrating, the audio position is a more reliable progress signal
-  // than scroll (speech fill means the learner often never scrolls at all);
-  // prefer it over the last scroll fraction whenever a duration is known.
-  const currentFraction = useCallback(
-    () =>
-      narration.durationMs > 0
-        ? narration.positionMs / narration.durationMs
-        : lastFractionRef.current,
-    [narration.durationMs, narration.positionMs],
-  );
+  const saveProgress = useCallback(() => {
+    if (chapterFractionRef.current !== null)
+      persistProgress(chapterFractionRef.current, narration.positionMs);
+  }, [persistProgress, narration.positionMs]);
 
   // Save audioPositionMs on pause and on leaving the reader (TASK §C).
   const wasPlayingRef = useRef(false);
   useEffect(() => {
     if (wasPlayingRef.current && !narration.playing) {
-      persistProgress(currentFraction(), narration.positionMs);
+      saveProgress();
     }
     wasPlayingRef.current = narration.playing;
-  }, [narration.playing, narration.positionMs, persistProgress, currentFraction]);
+  }, [narration.playing, saveProgress]);
 
-  // The cleanup below must read the *latest* positionMs/persistProgress at
-  // whatever moment it actually fires (unmount, or bookId/chapterId
-  // changing), not whatever they were when the effect was last (re)created
-  // — a ref sidesteps the stale-closure trap without adding
-  // narration.positionMs (which changes every ~60ms while playing) to the
-  // effect's own dependency array.
-  const latestRef = useRef({ persistProgress, currentFraction, positionMs: narration.positionMs });
-  latestRef.current = { persistProgress, currentFraction, positionMs: narration.positionMs };
+  // The cleanup below must save the *latest* position when the reader
+  // closes, not the one from when the effect was created — a ref sidesteps
+  // the stale-closure trap without re-running the effect every ~60ms while
+  // narration plays.
+  const saveProgressRef = useRef(saveProgress);
+  saveProgressRef.current = saveProgress;
+  useEffect(() => () => saveProgressRef.current(), []);
 
-  useEffect(() => {
-    return () => {
-      latestRef.current.persistProgress(
-        latestRef.current.currentFraction(),
-        latestRef.current.positionMs,
-      );
-    };
-  }, [bookId, chapterId]);
+  const openChapter = (index: number) => {
+    const target = book?.chapters[index];
+    if (!bookId || !book || !target) return;
+    setChapterId(target.id);
+    setProgress({
+      bookId,
+      chapterId: target.id,
+      audioPositionMs: 0,
+      percentComplete: index / book.chapters.length,
+      updatedAt: new Date().toISOString(),
+    });
+  };
 
   // Web keyboard shortcuts (TASK §C): space play/pause, arrows ±10s, Escape.
   useEffect(() => {
@@ -538,7 +554,7 @@ export default function ReaderScreen() {
     if (!bookId || !chapterId || !locale) return;
     const already = savedTokenIds.has(token.id);
     if (already) {
-      const word = savedWords.find((w) => w.bookId === bookId && w.tokenId === token.id);
+      const word = savedWords.find((w) => isSameToken(w, { bookId, chapterId, tokenId: token.id }));
       if (word) removeWord({ savedWordId: word.id });
       setToast(t('reader.removedToast'));
     } else {
@@ -979,10 +995,7 @@ export default function ReaderScreen() {
           <IconButton
             icon={<SkipPrevGlyph size={18} color={colors.ink} />}
             accessibilityLabel={t('reader.prevChapter')}
-            onPress={() => {
-              const prev = book?.chapters[chapterIndex - 1];
-              if (prev) setChapterId(prev.id);
-            }}
+            onPress={() => openChapter(chapterIndex - 1)}
           />
           <Pressable
             onPress={() => narration.seekBy(-10)}
@@ -1016,10 +1029,7 @@ export default function ReaderScreen() {
           <IconButton
             icon={<SkipNextGlyph size={18} color={colors.ink} />}
             accessibilityLabel={t('reader.nextChapter')}
-            onPress={() => {
-              const next = book?.chapters[chapterIndex + 1];
-              if (next) setChapterId(next.id);
-            }}
+            onPress={() => openChapter(chapterIndex + 1)}
           />
         </View>
         <View style={styles.transportMeta}>
@@ -1105,18 +1115,12 @@ export default function ReaderScreen() {
             <IconButton
               icon={<SkipPrevGlyph size={18} color={colors.ink} />}
               accessibilityLabel={t('reader.prevChapter')}
-              onPress={() => {
-                const prev = book?.chapters[chapterIndex - 1];
-                if (prev) setChapterId(prev.id);
-              }}
+              onPress={() => openChapter(chapterIndex - 1)}
             />
             <IconButton
               icon={<SkipNextGlyph size={18} color={colors.ink} />}
               accessibilityLabel={t('reader.nextChapter')}
-              onPress={() => {
-                const next = book?.chapters[chapterIndex + 1];
-                if (next) setChapterId(next.id);
-              }}
+              onPress={() => openChapter(chapterIndex + 1)}
             />
           </View>
         </View>

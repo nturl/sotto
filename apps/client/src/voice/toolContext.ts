@@ -127,7 +127,7 @@ export function createToolContext(
     },
 
     removeWord: (ref) => {
-      const removed = store.getState().removeWord({ ...ref, bookId });
+      const removed = store.getState().removeWord({ ...ref, bookId, chapterId });
       return removed ? { ok: true } : { ok: false, error: 'no matching saved word' };
     },
 

@@ -5,6 +5,7 @@ import { radius, space } from '@sotto/core/theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useT } from '../../i18n/useT';
 import { useSottoStore } from '../../state/store';
+import { isSameToken } from '../../state/vocabulary';
 import { Button } from '../../ui/Button';
 import { Sheet } from '../../ui/Sheet';
 import { Text } from '../../ui/Text';
@@ -44,7 +45,9 @@ export function TutorWordSheet({
   };
   const [initial] = useState(() => buildTranscriptSavedWord(params));
   const tokenId = initial.kind === 'ready' ? initial.word.tokenId : initial.tokenId;
-  const saved = savedWords.find((w) => w.bookId === bookId && w.tokenId === tokenId);
+  const saved = savedWords.find(
+    (w) => tokenId !== undefined && isSameToken(w, { bookId, chapterId: chapter.id, tokenId }),
+  );
   const [meaning, setMeaning] = useState(
     saved?.translation ?? (initial.kind === 'ready' ? initial.word.translation : ''),
   );

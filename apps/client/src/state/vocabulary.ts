@@ -6,6 +6,14 @@
 import { initialReview, type Sentence, type SavedWord, type Token } from '@sotto/core';
 import { genId } from './types';
 
+/** Token ids restart in every chapter, so a word is only identified by all three. */
+export function isSameToken(
+  a: Pick<SavedWord, 'bookId' | 'chapterId' | 'tokenId'>,
+  b: Pick<SavedWord, 'bookId' | 'chapterId' | 'tokenId'>,
+): boolean {
+  return a.bookId === b.bookId && a.chapterId === b.chapterId && a.tokenId === b.tokenId;
+}
+
 export function buildSavedWord(params: {
   bookId: string;
   chapterId: string;

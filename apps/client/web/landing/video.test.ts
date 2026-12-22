@@ -9,10 +9,7 @@ import { describe, expect, it } from 'vitest';
  */
 describe('the landing page explainer video', () => {
   const html = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
-  const preview = html.slice(
-    html.indexOf('<section id="preview">'),
-    html.indexOf('<section id="install">'),
-  );
+  const preview = html.slice(html.indexOf('id="preview"'), html.indexOf('id="install"'));
   const video = preview.slice(preview.indexOf('<video'), preview.indexOf('</video>'));
   const tag = video.slice(0, video.indexOf('>'));
   const file = (name: string) => new URL(`../../public/landing/${name}`, import.meta.url);

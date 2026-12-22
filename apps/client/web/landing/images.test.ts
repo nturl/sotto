@@ -3,41 +3,31 @@ import { URL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 /**
- * The two "See it working" screenshots were inlined as base64 while the build only
- * copied index.html (planning/run7/A-report.md). That made loading="lazy" a no-op —
- * a data URI arrives with the document — and put 209 KB of JPEG in every landing
- * request. They are files under public/ now, which the Expo export copies to dist/,
- * so they serve at /landing/*.jpg (2026-09-21).
+ * Everything the landing draws is a file under public/landing/, which the Expo export
+ * copies to dist/landing/. Inlined as base64 it once put 209 KB in every request (2026-09-21).
  */
-describe('the landing page screenshots', () => {
+describe('the landing page media', () => {
   const html = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
-  const preview = html.slice(
-    html.indexOf('<section id="preview">'),
-    html.indexOf('<section id="install">'),
-  );
-  const shots = ['reader.jpg', 'tutor.jpg'];
 
   it('leaves no image inlined in the document', () => {
     expect(html).not.toContain('data:image/');
   });
 
-  it.each(shots)('ships %s as a file the export copies to /landing/', (name) => {
-    const file = new URL(`../../public/landing/${name}`, import.meta.url);
-    expect(existsSync(file)).toBe(true);
-    // ffd8 opens a JPEG and ffd9 closes it: a whole image, not a truncated decode.
-    const bytes = readFileSync(file);
-    expect(bytes.subarray(0, 2).toString('hex')).toBe('ffd8');
-    expect(bytes.subarray(-2).toString('hex')).toBe('ffd9');
+  it('ships every /landing/ file it asks for', () => {
+    const asked = [...new Set(html.match(/\/landing\/[\w./-]+\.(webp|woff2|jpg|mp4|vtt)/g))];
+    expect(asked).toEqual(
+      expect.arrayContaining([
+        '/landing/day.webp',
+        '/landing/night.webp',
+        '/landing/explainer.mp4',
+      ]),
+    );
+    for (const path of asked) {
+      expect(existsSync(new URL(`../../public${path}`, import.meta.url)), path).toBe(true);
+    }
   });
 
-  it.each(shots)('requests %s as a file, lazily and at its intrinsic size', (name) => {
-    const tag = preview
-      .split('<img')
-      .map((chunk) => chunk.slice(0, chunk.indexOf('>')))
-      .find((attrs) => attrs.includes(`src="/landing/${name}"`));
-    expect(tag).toBeDefined();
-    expect(tag).toContain('loading="lazy"');
-    expect(tag).toContain('width="900"');
-    expect(tag).toContain('height="560"');
+  it('loads the covers lazily, at their intrinsic size', () => {
+    expect(html).toContain('<img loading="lazy" alt="" width="1024" height="1536" />');
   });
 });

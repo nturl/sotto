@@ -176,6 +176,21 @@ describe('POST /import', () => {
   });
 });
 
+it('refuses a language no book can be in', async () => {
+  app = await buildApp(testConfig());
+  const { body: payload, headers } = buildMultipart(
+    { locale: 'zh', narrate: 'none' },
+    {
+      fieldname: 'file',
+      filename: 'a.txt',
+      contentType: 'text/plain',
+      content: Buffer.from('你好。'),
+    },
+  );
+  const res = await app.inject({ method: 'POST', url: '/import', payload, headers });
+  expect(res.statusCode).toBe(400);
+});
+
 describe('GET /import/:jobId/result', () => {
   it('returns 404 for an unknown job', async () => {
     app = await buildApp(testConfig());

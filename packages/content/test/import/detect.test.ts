@@ -27,6 +27,15 @@ describe('detectLanguage', () => {
     expect(result.locale).toBe('en-US');
   });
 
+  it('detects Chinese and its script', () => {
+    expect(detectLanguage('那天早上，我们来到学校，老师还没有说话。').locale).toBe('zh-CN');
+    expect(detectLanguage('那天早上，我們來到學校，老師還沒有說話。').locale).toBe('zh-TW');
+    // A foreign word or two does not make a French book Chinese.
+    expect(detectLanguage('Le mot 你好 est un salut, et il est dans la phrase.').locale).toBe(
+      'fr-FR',
+    );
+  });
+
   it('returns zero confidence for text with no recognizable stopwords', () => {
     const result = detectLanguage('xyzzy plugh qwfp zzzz kkkk');
     expect(result.confidence).toBe(0);

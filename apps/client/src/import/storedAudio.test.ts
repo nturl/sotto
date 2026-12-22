@@ -14,7 +14,7 @@ vi.mock('./privateAudio', () => ({
     h.stored.has(file) ? `blob:${file}` : undefined,
 }));
 
-import { withStoredAudio } from './storedAudio';
+import { findStoredAudio, withStoredAudio } from './storedAudio';
 
 const book = {
   bookId: 'private-1',
@@ -50,4 +50,17 @@ it('does not download audio this device already has', async () => {
   h.fetchImportAudio.mockResolvedValue(new Uint8Array([2]));
   expect(audioOf(await withStoredAudio('job', book))).toEqual(audioOf(book));
   expect(h.fetchImportAudio.mock.calls).toEqual([['job', '02.wav']]);
+});
+
+it('fetches audio a saved book lists but this device never got', async () => {
+  const repair = vi.fn(async () => {
+    h.stored.set('01.wav', new Uint8Array([1]));
+    return true;
+  });
+  expect(await findStoredAudio('private-1', 'audio/01.wav', repair)).toBe('blob:01.wav');
+  expect(await findStoredAudio('private-1', 'audio/01.wav', repair)).toBe('blob:01.wav');
+  expect(repair).toHaveBeenCalledTimes(1);
+
+  h.stored.clear();
+  expect(await findStoredAudio('private-1', 'audio/01.wav', async () => false)).toBeUndefined();
 });

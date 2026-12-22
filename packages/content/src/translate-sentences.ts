@@ -125,6 +125,8 @@ export async function translateSentencesBatch(
     contentLanguageName: string;
     backend?: LlmBackend;
     targetLocale?: string;
+    /** The sentences come from a reader's own book: keep the reply out of the log. */
+    privateText?: boolean;
   },
   attempt = 0,
 ): Promise<Record<string, string>> {
@@ -220,7 +222,10 @@ export async function translateSentencesBatch(
     }
     if (content) {
       console.error(
-        `translateSentencesBatch: giving up after ${attempt + 1} attempts; raw LLM content (first 2000 chars):\n${content.slice(0, 2000)}`,
+        `translateSentencesBatch: giving up after ${attempt + 1} attempts` +
+          (opts.privateText
+            ? ''
+            : `; raw LLM content (first 2000 chars):\n${content.slice(0, 2000)}`),
       );
     }
     throw err;

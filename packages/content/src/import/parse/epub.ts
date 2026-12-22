@@ -46,6 +46,15 @@ function joinPath(base: string, relative: string): string {
   return out.join('/');
 }
 
+/** A manifest href is a URL, so `Chapitre%201.xhtml` names `Chapitre 1.xhtml`. */
+function decodeHref(href: string): string {
+  try {
+    return decodeURIComponent(href);
+  } catch {
+    return href;
+  }
+}
+
 const ENCRYPTION_XML_NAME = 'META-INF/encryption.xml';
 
 /**
@@ -161,8 +170,18 @@ function xhtmlToParagraphs(xhtml: string): { paragraphs: string[]; headings: str
   return { paragraphs, headings };
 }
 
+/** Tags that style part of a line. They can sit inside a word (a drop cap,
+ * `M<sup>me</sup>`), so removing them must not split it. */
+const INLINE_TAG =
+  /<\/?(?:a|abbr|b|bdi|bdo|big|cite|code|del|dfn|em|font|i|ins|kbd|mark|q|s|small|span|strong|sub|sup|tt|u|var)(?:\s[^>]*)?\/?>/gi;
+/** A raised note number or star is not part of the word it follows. */
+const NOTE_MARK = /<sup\b[^>]*>(?=(?:<[^>]*>|\s)*[\d[(*†])/gi;
+
 function stripTags(html: string): string {
-  return html.replace(/<[^>]*>/g, ' ');
+  return html
+    .replace(NOTE_MARK, ' ')
+    .replace(INLINE_TAG, '')
+    .replace(/<[^>]*>/g, ' ');
 }
 
 function decodeEntities(text: string): string {
@@ -244,8 +263,8 @@ export function parseEpub(bytes: Uint8Array): ParsedDocument {
   }
 
   const documents = spineHrefs.map((item) => {
-    const fullPath = joinPath(opfPath, item.href);
-    const contentBytes = files[fullPath];
+    const contentBytes =
+      files[joinPath(opfPath, item.href)] ?? files[joinPath(opfPath, decodeHref(item.href))];
     if (!contentBytes) return { paragraphs: [], headings: [] };
     return xhtmlToParagraphs(decode(contentBytes));
   });

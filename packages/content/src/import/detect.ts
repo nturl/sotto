@@ -238,7 +238,16 @@ function tokenize(text: string): string[] {
  * call between two similar languages scores near 0.5.
  */
 export function detectLanguage(text: string): DetectionResult {
-  const tokens = tokenize(text.slice(0, 20_000)); // a sample is enough
+  const sample = text.slice(0, 20_000); // enough to tell
+  const count = (pattern: RegExp) => sample.match(pattern)?.length ?? 0;
+  // Chinese has no spaces to find words by, but its script gives it away.
+  const han = count(/\p{Script=Han}/gu);
+  if (han > count(/\p{L}/gu) / 2) {
+    const traditional = count(/[這們來說國時會對過還學]/g) > count(/[这们来说国时会对过还学]/g);
+    return { locale: traditional ? 'zh-TW' : 'zh-CN', confidence: 1 };
+  }
+
+  const tokens = tokenize(sample);
   const scores: Record<string, number> = {};
   let total = 0;
 
